@@ -32,3 +32,10 @@ Debug APK output:
 ```text
 app/build/outputs/apk/debug/app-debug.apk
 ```
+
+## Download APK
+
+- **Direct download (v1.7):** [LocalKey-v1.7.apk](https://github.com/Taodoan/LocalKey-/releases/latest/download/LocalKey-v1.7.apk)
+- **All releases:** [GitHub Releases](https://github.com/Taodoan/LocalKey-/releases)
+
+Requirements: Android 9.0+ (API 28+, `arm64-v8a` / `x86_64`). Enable *Install unknown apps* if prompted when installing the APK.
