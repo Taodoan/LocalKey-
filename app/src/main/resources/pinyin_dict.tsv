@@ -1,0 +1,3116 @@
+# Kbtr AI Keyboard v1.6 Offline Simplified Chinese Pinyin Dictionary
+# Format: S\t<syllable>\t<space-separated Hanzi> | P\t<concat_pinyin>\t<space-separated phrases>
+S	a	啊 阿 呵 腌 嗄
+S	ai	爱 矮 挨 哎 唉 哀 癌 艾 碍 埃 皑 蔼 隘
+S	an	安 按 暗 案 岸 厂 广 氨 鞍 俺 庵 黯 鹌 谙
+S	ang	昂 盎 肮
+S	ao	奥 傲 熬 澳 凹 袄 敖 翱 懊 拗 螯 骜
+S	ba	把 八 吧 爸 拔 霸 罢 巴 芭 疤 靶 坝 扒 跋 叭 捌
+S	bai	白 百 摆 败 拜 柏 伯 掰 稗
+S	ban	办 半 班 般 板 版 搬 伴 扮 瓣 颁 斑 拌 扳 绊 坂
+S	bang	帮 棒 旁 榜 绑 磅 镑 邦 傍 膀 蚌 谤
+S	bao	包 报 保 宝 抱 爆 暴 饱 剥 雹 薄 胞 堡 煲 褒 豹 鲍
+S	bei	被 北 倍 背 备 悲 辈 贝 杯 卑 碑 惫 焙 蓓 狈
+S	ben	本 奔 笨 苯 夯 畚
+S	beng	崩 蹦 泵 绷 甭 迸
+S	bi	比 必 笔 闭 币 鼻 避 毕 逼 彼 臂 壁 碧 蔽 弊 卑 匕 毙 庇 鄙 璧 婢 痹
+S	bian	边 变 便 遍 编 扁 辨 辩 鞭 贬 蝙 匾 辫 卞 砭
+S	biao	表 标 飙 镖 彪 膘 婊 裱
+S	bie	别 憋 瘪 蹩
+S	bin	宾 滨 彬 濒 鬓 殡 缤
+S	bing	并 病 冰 兵 饼 丙 秉 屏 炳 禀
+S	bo	波 播 博 伯 剥 泊 勃 驳 玻 脖 菠 搏 钵 箔 帛 跛 礴 拨
+S	bu	不 部 步 布 补 捕 怖 哺 卜 簿 堡 埠 埔
+S	ca	擦 嚓 礤
+S	cai	才 菜 采 财 猜 彩 踩 裁 材 蔡
+S	can	参 残 餐 惨 灿 蚕 惭 掺
+S	cang	藏 仓 苍 舱 沧 伧
+S	cao	草 操 曹 槽 糙 嘈
+S	ce	测 策 侧 册 厕 恻
+S	cen	参 岑 涔
+S	ceng	曾 层 蹭 噌
+S	cha	查 差 茶 插 察 叉 刹 岔 茬 碴 衩 诧 嚓
+S	chai	拆 柴 差 钗 豺
+S	chan	产 缠 禅 颤 铲 馋 阐 蝉 掺 搀 谄 忏 潺
+S	chang	长 常 场 唱 厂 畅 尝 肠 偿 昌 倡 敞 裳 猖 菖
+S	chao	超 朝 吵 炒 潮 抄 嘲 巢 钞 剿
+S	che	车 彻 撤 扯 澈 掣 尺
+S	chen	陈 沉 趁 称 晨 尘 臣 衬 辰 忱 嗔
+S	cheng	成 城 程 称 乘 承 诚 盛 呈 撑 澄 惩 橙 逞 秤 骋
+S	chi	吃 持 迟 池 尺 齿 赤 翅 斥 痴 耻 驰 匙 弛 侈 嗤 炽 饬
+S	chong	重 充 冲 虫 崇 宠 憧 涌
+S	chou	抽 愁 臭 丑 仇 筹 酬 稠 绸 惆 踌 畴
+S	chu	出 处 初 除 楚 触 储 础 厨 畜 雏 锄 矗 橱 躇 怵 黜
+S	chua	欻
+S	chuai	揣 踹 搋
+S	chuan	传 穿 船 川 串 喘 舛 椽
+S	chuang	窗 创 床 闯 疮 幢
+S	chui	吹 垂 锤 炊 捶 椎 槌
+S	chun	春 纯 唇 醇 蠢 淳 椿 鹑
+S	chuo	戳 绰 啜 辍
+S	ci	次 此 词 辞 刺 瓷 慈 磁 雌 赐 伺 茨 疵 祠
+S	cong	从 聪 匆 丛 葱 囱 淙
+S	cou	凑 楱 辏
+S	cu	粗 促 醋 簇 猝 蹙
+S	cuan	窜 攒 蹿 篡 汆
+S	cui	催 脆 翠 崔 衰 摧 粹 淬 萃
+S	cun	村 存 寸 蹲 忖 皴
+S	cuo	错 措 搓 挫 磋 撮 蹉 锉
+S	da	大 打 达 答 搭 呆 沓 瘩 哒 耷
+S	dai	带 代 待 呆 袋 戴 贷 歹 殆 怠 逮 黛
+S	dan	但 单 蛋 担 淡 弹 旦 胆 诞 氮 丹 耽 郸 殚 惮 澹
+S	dang	当 党 档 挡 荡 铛 裆 宕
+S	dao	到 道 倒 导 岛 刀 盗 稻 悼 捣 祷 叨 蹈
+S	de	的 得 德 地 底
+S	dei	得
+S	den	扽
+S	deng	等 登 灯 瞪 邓 凳 澄 蹬
+S	di	地 第 低 弟 底 敌 帝 递 滴 抵 迪 堤 笛 缔 蒂 涤 邸 翟 睇
+S	dia	嗲
+S	dian	点 电 店 典 垫 颠 殿 碘 淀 奠 惦 掂 癫 佃 玷
+S	diao	掉 调 吊 钓 雕 叼 貂 凋
+S	die	跌 爹 叠 蝶 谍 碟 迭 喋
+S	ding	定 顶 订 丁 盯 钉 叮 鼎 锭 酊
+S	diu	丢 铥
+S	dong	动 东 懂 冬 洞 冻 董 栋 咚 硐
+S	dou	都 斗 豆 抖 逗 兜 陡 痘 窦
+S	du	度 读 独 毒 堵 肚 督 赌 渡 杜 镀 妒 笃 渎
+S	duan	段 短 断 端 锻 缎 煅
+S	dui	对 队 堆 兑 怼 碓
+S	dun	顿 盾 蹲 吨 敦 钝 炖 遁 盹
+S	duo	多 朵 躲 夺 堕 舵 剁 跺 垛 惰 哆 咄
+S	e	饿 恶 额 鹅 哦 俄 蛾 扼 遏 鄂 愕 噩 厄 娥 讹 婀
+S	ei	诶
+S	en	嗯 恩 摁
+S	eng	鞥
+S	er	而 二 儿 耳 尔 饵 贰 迩
+S	fa	发 法 罚 乏 伐 阀 筏 砝
+S	fan	反 饭 翻 烦 犯 范 泛 凡 繁 番 返 贩 帆 藩 梵
+S	fang	放 方 房 防 访 仿 芳 纺 妨 坊 肪 彷
+S	fei	飞 非 费 肥 废 肺 菲 匪 沸 啡 绯 诽 翡 妃
+S	fen	分 粉 份 奋 愤 纷 芬 粪 氛 坟 焚 吩 酚
+S	feng	风 封 丰 疯 峰 逢 缝 奉 蜂 锋 凤 枫 讽 烽 冯
+S	fo	佛
+S	fou	否 缶
+S	fu	服 福 复 副 富 负 付 附 父 夫 妇 扶 符 浮 腐 府 抚 赴 伏 腹 覆 肤 辐 斧 辅 赋 缚 傅 俯 孵 拂 敷 氟 俘 袱
+S	ga	嘎 咖 尬 噶
+S	gai	该 改 盖 概 钙 丐 溉
+S	gan	干 感 敢 赶 甘 肝 杆 柑 竿 尴 赣 橄 秆
+S	gang	刚 钢 港 岗 纲 杠 缸 肛 冈
+S	gao	高 告 搞 糕 稿 膏 镐 羔 睾 诰
+S	ge	个 各 歌 格 哥 割 隔 阁 胳 鸽 搁 葛 革 咯 戈 疙 屹
+S	gei	给
+S	gen	跟 根 亘 哏 艮
+S	geng	更 耕 梗 颈 庚 耿 羹 哽
+S	gong	工 公 共 功 攻 供 宫 恭 贡 拱 巩 躬 龚 汞
+S	gou	够 狗 购 构 沟 勾 钩 苟 垢 篝
+S	gu	古 故 顾 股 骨 固 鼓 谷 姑 孤 估 雇 辜 菇 咕 蛊 沽 贾
+S	gua	挂 瓜 刮 寡 褂 卦 呱 剐
+S	guai	怪 拐 乖
+S	guan	关 管 官 观 惯 冠 馆 贯 罐 灌 棺 纶
+S	guang	光 广 逛 咣 胱
+S	gui	贵 规 鬼 归 柜 轨 跪 龟 闺 桂 硅 瑰 诡 癸 圭 傀
+S	gun	滚 棍 辊 衮
+S	guo	国 过 果 锅 裹 郭 聒 蝈
+S	ha	哈 蛤 铪
+S	hai	还 海 害 孩 嗨 咳 亥 骇 骸
+S	han	汉 寒 含 喊 汗 旱 罕 焊 函 涵 撼 翰 酣 憨 鼾 憾 悍
+S	hang	行 航 杭 巷 夯 吭
+S	hao	好 号 毫 耗 豪 浩 皓 嚎 郝 昊 蒿
+S	he	和 喝 合 河 何 核 盒 荷 贺 赫 鹤 吓 褐 禾 涸 呵 阖 貉
+S	hei	黑 嘿 嗨
+S	hen	很 恨 狠 痕
+S	heng	横 衡 恒 哼 亨
+S	hong	红 轰 宏 洪 虹 哄 鸿 弘 烘
+S	hou	后 候 猴 喉 厚 侯 吼 逅 篌
+S	hu	和 护 户 呼 湖 互 胡 虎 糊 忽 狐 壶 弧 乎 琥 沪 唬 瑚 笏
+S	hua	话 花 化 画 华 划 滑 哗 桦 猾 豁
+S	huai	坏 怀 欢 淮 徊 槐 踝
+S	huan	还 换 欢 环 缓 患 唤 幻 焕 痪 桓 宦 涣 寰 鬟
+S	huang	黄 皇 慌 荒 晃 谎 煌 惶 幌 磺 蝗
+S	hui	会 回 灰 汇 挥 辉 毁 悔 惠 慧 绘 恢 贿 晦 秽 徽 蛔
+S	hun	婚 混 魂 昏 浑 荤 馄
+S	huo	活 火 或 货 获 伙 惑 祸 霍 豁 藿
+S	ji	几 机 己 级 极 计 记 济 际 集 技 击 奇 季 既 基 激 积 鸡 急 寄 继 迹 绩 肌 饥 挤 剂 疾 籍 忌 寂 辑 祭 嫉 妓 稽 棘 蓟 矶 叽
+S	jia	家 加 价 假 架 驾 甲 嫁 佳 夹 颊 嘉 钾 贾 枷 茄 迦 珈
+S	jian	见 间 件 建 简 坚 减 检 健 尖 剑 监 渐 兼 肩 浅 剪 贱 鉴 键 箭 践 奸 煎 艰 捡 拣 舰 荐 溅 僵 缄 茧
+S	jiang	将 讲 奖 降 江 强 疆 酱 姜 僵 浆 匠 蒋 桨 虹 豇
+S	jiao	叫 教 交 觉 校 较 角 脚 焦 胶 骄 娇 搅 缴 轿 郊 浇 狡 嚼 饺 矫 酵 礁 剿
+S	jie	接 节 解 姐 结 界 借 介 街 阶 杰 洁 戒 截 届 劫 揭 竭 捷 睫 桔 藉
+S	jin	进 今 金 近 仅 紧 尽 禁 劲 斤 筋 津 锦 谨 晋 浸 烬 靳
+S	jing	经 精 京 竟 惊 境 景 静 镜 竞 净 敬 井 警 径 茎 晶 颈 鲸 荆 痉 兢
+S	jiong	窘 炯 迥 炅
+S	jiu	就 九 久 旧 酒 救 究 纠 舅 疚 揪 鸠 灸 玖 韭
+S	ju	句 举 局 具 巨 居 距 剧 拒 聚 俱 惧 菊 橘 矩 驹 鞠 锯 沮 咀 飓 疽
+S	juan	卷 捐 圈 倦 券 鹃 娟 绢 眷 镌
+S	jue	觉 决 绝 掘 爵 崛 诀 抉 倔 嚼 厥 蕨 攫
+S	jun	军 均 君 俊 菌 峻 骏 郡 钧 竣 浚
+S	ka	卡 咖 喀 咔 咯
+S	kai	开 凯 慨 楷 揩 铠
+S	kan	看 刊 砍 堪 坎 侃 勘 嵌
+S	kang	抗 康 扛 慷 炕 亢 糠
+S	kao	考 靠 烤 拷 铐
+S	ke	可 客 课 科 刻 颗 克 渴 咳 壳 棵 苛 磕 瞌 坷 恪 氪
+S	ken	肯 恳 啃 垦
+S	keng	坑 吭 铿
+S	kong	空 控 恐 孔
+S	kou	口 扣 抠 寇 叩 蔻
+S	ku	苦 哭 库 酷 裤 枯 窟 骷
+S	kua	夸 跨 垮 挎 胯
+S	kuai	快 块 会 筷 蒯
+S	kuan	宽 款 髋
+S	kuang	况 狂 框 矿 旷 眶 筐 匡
+S	kui	亏 愧 溃 窥 馈 魁 葵 盔 奎 匮
+S	kun	困 昆 捆 坤 鲲 悃
+S	kuo	扩 阔 括 廓
+S	la	拉 啦 辣 蜡 腊 落 喇
+S	lai	来 赖 莱 睐 癞
+S	lan	蓝 兰 懒 烂 篮 栏 览 拦 揽 缆 滥 澜 婪 榄
+S	lang	浪 狼 郎 朗 廊 琅 螂
+S	lao	老 劳 牢 捞 唠 烙 涝 姥 酪 佬 潦
+S	le	了 乐 勒 肋 嘞
+S	lei	类 累 泪 雷 勒 垒 蕾 磊 肋 擂 儡
+S	leng	冷 愣 棱 楞
+S	li	里 力 理 离 立 利 礼 例 李 历 丽 励 粒 梨 璃 厉 黎 莉 栗 厘 隶 篱 狸 鲤 雳 痢 漓 沥 俐 砾 莅
+S	lia	俩
+S	lian	连 联 脸 练 恋 炼 怜 莲 廉 帘 链 敛 镰 涟
+S	liang	两 亮 量 凉 粮 良 辆 梁 谅 晾 靓 粱
+S	liao	了 料 聊 疗 辽 寥 撩 缭 僚 瞭 嘹 镣
+S	lie	列 烈 裂 劣 猎 咧 冽 趔
+S	lin	林 临 邻 淋 磷 鳞 琳 凛 吝 拎 赁
+S	ling	领 令 另 零 灵 龄 铃 陵 凌 岭 玲 伶 菱 聆 羚
+S	liu	流 六 留 刘 柳 溜 硫 榴 瘤 遛 琉 绺
+S	lo	咯
+S	long	龙 笼 隆 拢 聋 垄 弄 咙 胧
+S	lou	楼 漏 露 搂 陋 篓 喽 镂
+S	lu	路 录 陆 露 炉 鲁 鹿 卢 芦 禄 颅 碌 虏 卤 赂 麓 漉 璐
+S	luan	乱 卵 暖 峦 孪 挛 鸾 滦
+S	lue	略 掠 锊
+S	lun	论 轮 伦 沦 抡 仑 纶
+S	luo	落 罗 逻 络 螺 锣 骡 萝 裸 洛 骆 咯 箩
+S	lv	绿 旅 律 率 滤 铝 驴 屡 氯 缕 履 吕 侣
+S	lve	略 掠
+S	ma	吗 妈 马 码 麻 骂 嘛 玛 抹 蚂
+S	mai	买 卖 麦 迈 埋 脉 霾
+S	man	满 慢 漫 蛮 曼 瞒 馒 蔓 谩 幔
+S	mang	忙 盲 茫 芒 莽 氓 蟒
+S	mao	猫 毛 帽 冒 贸 矛 貌 茂 茅 锚 铆 卯
+S	me	么 嘛 嚒
+S	mei	没 每 美 妹 眉 梅 煤 媒 霉 魅 枚 镁 昧 媚 玫
+S	men	们 门 闷 焖 扪 懑
+S	meng	梦 猛 蒙 盟 萌 孟 朦 锰 懵
+S	mi	米 迷 密 秘 蜜 谜 眯 弥 觅 靡 糜 幂 泌 咪
+S	mian	面 棉 免 眠 绵 勉 缅 娩 冕 腼
+S	miao	秒 妙 描 苗 庙 瞄 渺 藐 淼 喵
+S	mie	灭 蔑 咩 篾
+S	min	民 敏 悯 闽 皿 抿 泯
+S	ming	明 名 命 鸣 铭 冥 茗 瞑
+S	miu	谬
+S	mo	摸 模 磨 末 默 魔 墨 莫 抹 膜 漠 陌 摩 沫 蘑 摹 寞
+S	mou	某 谋 眸 牟 哞
+S	mu	目 木 母 幕 墓 牧 慕 募 姆 亩 穆 拇 牡
+S	na	那 拿 哪 纳 娜 呐 钠 捺
+S	nai	奶 乃 耐 奈 氖 萘
+S	nan	南 男 难 喃 楠 腩 囡
+S	nang	囊 囔 攮 馕
+S	nao	脑 闹 恼 挠 淖 瑙
+S	ne	呢 呐
+S	nei	内 哪 那
+S	nen	嫩 恁
+S	neng	能
+S	ni	你 泥 拟 逆 呢 尼 妮 腻 溺 匿 霓 睨
+S	nian	年 念 粘 碾 捻 撵 廿 拈 黏
+S	niang	娘 酿
+S	niao	鸟 尿 袅
+S	nie	捏 聂 孽 涅 啮 镊 镍
+S	nin	您 恁
+S	ning	宁 凝 拧 柠 咛 狞 泞
+S	niu	牛 扭 纽 钮 拗 妞
+S	nong	弄 农 浓 脓 侬
+S	nou	耨
+S	nu	怒 努 奴 弩 驽
+S	nuan	暖
+S	nue	虐 疟
+S	nuo	诺 挪 懦 糯 喏
+S	nv	女 钕
+S	nve	虐 疟
+S	o	哦 噢 喔
+S	ou	欧 偶 呕 殴 藕 鸥 讴 沤
+S	pa	怕 爬 趴 帕 啪 扒 耙
+S	pai	拍 排 牌 派 徘 湃
+S	pan	盘 判 盼 攀 叛 畔 潘 番 磐 蹒
+S	pang	旁 胖 庞 傍 膀 磅 滂
+S	pao	跑 泡 炮 抛 袍 咆 刨 疱
+S	pei	配 陪 培 赔 佩 呸 胚 沛 裴 辔
+S	pen	喷 盆 湓
+S	peng	朋 碰 棚 捧 膨 彭 蓬 烹 鹏 硼 抨 澎
+S	pi	皮 批 疲 匹 辟 啤 劈 脾 屁 譬 坯 僻 披 毗 痞 霹
+S	pian	片 篇 偏 骗 翩 扁 便
+S	piao	票 漂 飘 嫖 瓢 缥
+S	pie	撇 瞥 苤
+S	pin	品 拼 贫 频 聘 缤 濒 颦
+S	ping	平 评 瓶 凭 屏 苹 坪 萍 乒
+S	po	破 迫 坡 婆 泼 颇 泊 魄 粕 珀
+S	pou	剖 裒
+S	pu	普 铺 扑 葡 朴 浦 瀑 谱 曝 仆 菩 脯 蒲 璞
+S	qi	起 其 期 气 奇 七 器 妻 企 弃 齐 旗 启 骑 棋 欺 漆 戚 契 泣 汽 栖 歧 祈 岂 砌 乞 脐 崎 畦 琪 琦
+S	qia	恰 掐 洽 卡
+S	qian	前 钱 千 签 欠 浅 牵 迁 潜 谦 遣 铅 嵌 谴 虔 歉 钳 茜 纤 黔
+S	qiang	强 抢 墙 枪 腔 呛 锵 襁 蔷
+S	qiao	桥 巧 敲 悄 瞧 翘 乔 侨 窍 撬 橇 峭 俏 鞘
+S	qie	切 且 窃 怯 茄 契 惬 砌
+S	qin	亲 琴 勤 侵 秦 钦 禽 寝 芹 擒 沁 揿
+S	qing	请 情 清 青 轻 庆 倾 晴 氢 擎 卿 顷 蜻
+S	qiong	穷 琼 穹 邛
+S	qiu	求 球 秋 丘 囚 邱 蚯 酋 裘 楸
+S	qu	去 取 曲 区 趣 驱 屈 趋 娶 渠 躯 蛆 瞿
+S	quan	全 权 圈 劝 泉 拳 券 痊 犬 诠 颧 蜷
+S	que	却 缺 确 雀 鹊 瘸 阙 炔
+S	qun	群 裙 逡
+S	ran	然 染 燃 冉 髯 苒
+S	rang	让 嚷 壤 攘 瓤
+S	rao	绕 扰 饶 娆
+S	re	热 惹 喏
+S	ren	人 认 任 忍 仁 刃 韧 饪 妊 纫
+S	reng	仍 扔
+S	ri	日
+S	rong	容 荣 融 溶 绒 熔 蓉 榕 冗 茸
+S	rou	肉 柔 揉 蹂 糅
+S	ru	如 入 乳 辱 儒 茹 濡 孺 褥 蠕 汝
+S	rua	挼
+S	ruan	软 阮
+S	rui	瑞 锐 蕊 睿 芮
+S	run	润 闰
+S	ruo	若 弱 偌 箬
+S	sa	撒 洒 萨 飒 卅
+S	sai	赛 塞 腮 鳃 噻
+S	san	三 散 伞 叁 霰
+S	sang	丧 桑 嗓 搡 颡
+S	sao	扫 骚 嫂 梢 噪 臊 瘙
+S	se	色 塞 涩 瑟 啬 铯
+S	sen	森
+S	seng	僧
+S	sha	沙 杀 傻 纱 啥 刹 厦 砂 煞 莎 鲨 霎
+S	shai	晒 筛 酾
+S	shan	山 善 闪 衫 扇 删 杉 珊 陕 擅 赡 膳 禅 苫 煽 栅
+S	shang	上 商 伤 赏 尚 汤 裳 晌 熵 墒
+S	shao	少 烧 绍 稍 哨 梢 勺 捎 芍 邵 韶
+S	she	设 社 射 蛇 舍 舌 涉 摄 奢 慑 赦 赊 麝
+S	shei	谁
+S	shen	什 身 深 神 审 申 伸 甚 慎 沈 肾 渗 绅 婶 呻 参 砷 莘
+S	sheng	生 声 省 胜 升 剩 盛 圣 绳 牲 甥 笙
+S	shi	是 时 事 实 十 使 世 市 师 识 始 式 示 士 室 适 试 失 视 施 诗 湿 石 食 史 势 拾 释 驶 氏 逝 誓 狮 尸 矢 饰 蚀 嗜 屎 匙 虱
+S	shou	手 收 受 首 守 售 瘦 寿 兽 授 狩 绶
+S	shu	书 数 属 树 术 输 熟 鼠 舒 叔 束 述 竖 暑 疏 殊 蔬 梳 枢 署 淑 赎 塾 蜀 曙 抒 薯
+S	shua	刷 耍 唰
+S	shuai	帅 摔 衰 甩 率 蟀
+S	shuan	栓 拴 涮
+S	shuang	双 爽 霜 孀
+S	shui	水 谁 睡 税 瑞
+S	shun	顺 瞬 吮 舜
+S	shuo	说 硕 烁 朔 铄
+S	si	四 思 死 司 似 丝 私 寺 斯 撕 伺 饲 肆 嘶 祀 嗣 巳
+S	song	送 松 宋 讼 颂 耸 诵 怂 嵩
+S	sou	搜 艘 嗽 叟 馊 飕 嗖
+S	su	速 素 苏 诉 俗 塑 宿 肃 酥 蔬 粟 溯 缩 簌
+S	suan	算 酸 蒜
+S	sui	岁 随 碎 虽 遂 髓 穗 隧 祟 绥
+S	sun	损 孙 笋 逊 榫
+S	suo	所 锁 缩 索 唆 琐 梭 莎 嗦 蓑
+S	ta	他 她 它 塔 踏 塌 拓 榻 嗒 獭 蹋
+S	tai	太 台 态 抬 泰 胎 苔 汰 酞 肽
+S	tan	谈 弹 探 叹 炭 碳 坦 贪 摊 滩 坛 谭 潭 痰 毯 袒 忐
+S	tang	糖 堂 躺 汤 唐 烫 趟 塘 倘 膛 棠 搪 螳
+S	tao	套 逃 讨 桃 陶 淘 涛 掏 滔 叨 韬 饕
+S	te	特 忒 铽
+S	teng	疼 腾 藤 滕 誊
+S	ti	提 体 题 替 踢 梯 剔 啼 屉 剃 涕 蹄 惕 锑
+S	tian	天 田 甜 填 添 舔 恬 腆 滇
+S	tiao	条 跳 调 挑 眺 迢 笤
+S	tie	铁 贴 帖 餮
+S	ting	听 停 厅 庭 挺 亭 廷 艇 婷 汀
+S	tong	同 通 统 痛 铜 童 桶 筒 桐 彤 瞳 捅 佟
+S	tou	头 投 透 偷 骰
+S	tu	图 土 突 吐 途 涂 徒 屠 兔 凸 秃 荼
+S	tuan	团 湍 抟
+S	tui	推 退 腿 颓 蜕 褪
+S	tun	吞 屯 囤 豚 臀 褪
+S	tuo	脱 托 拖 妥 驼 陀 拓 唾 椭 驮 坨 沱
+S	wa	哇 挖 娃 瓦 袜 蛙 洼
+S	wai	外 歪 崴
+S	wan	万 完 晚 玩 弯 碗 湾 挽 顽 婉 腕 宛 蔓 皖 豌 莞
+S	wang	望 忘 王 往 网 亡 旺 妄 汪 枉 惘
+S	wei	为 位 未 维 伟 围 味 委 威 危 微 尾 卫 违 唯 伪 慰 胃 喂 畏 魏 蔚 纬 苇 巍 萎 娓
+S	wen	问 文 闻 温 稳 吻 纹 蚊 紊 瘟 雯
+S	weng	嗡 翁 瓮 蓊
+S	wo	我 握 窝 卧 沃 涡 蜗 喔
+S	wu	无 五 物 务 误 屋 武 舞 乌 悟 恶 雾 伍 污 勿 巫 侮 捂 呜 钨 坞 吾 吴 毋
+S	xi	西 喜 息 洗 希 戏 习 细 吸 惜 席 夕 悉 袭 溪 锡 稀 膝 昔 熙 熄 嘻 隙 犀 媳 兮 玺 汐 栖
+S	xia	下 夏 吓 峡 狭 瞎 虾 霞 辖 匣 暇 侠 瑕 遐
+S	xian	先 现 线 显 县 献 鲜 闲 贤 险 咸 弦 嫌 仙 宪 掀 馅 陷 纤 衔 腺 锨 涎
+S	xiang	想 向 像 相 香 响 乡 享 项 象 详 箱 巷 翔 祥 镶 橡 厢 降 襄
+S	xiao	小 笑 校 消 效 销 晓 肖 削 宵 萧 啸 哮 嚣 霄 潇 箫
+S	xie	些 写 谢 协 鞋 血 邪 携 胁 谐 卸 泄 泻 屑 械 歇 楔 蝎 蟹
+S	xin	新 心 信 欣 辛 薪 芯 锌 馨 衅 忻
+S	xing	行 性 形 星 兴 型 醒 幸 姓 刑 腥 杏 猩 惺
+S	xiong	兄 胸 雄 凶 熊 匈 汹
+S	xiu	修 休 秀 绣 羞 朽 袖 臭 嗅 锈 宿
+S	xu	需 许 续 须 序 虚 叙 蓄 绪 旭 恤 絮 婿 酗 畜 嘘 栩
+S	xuan	选 宣 旋 悬 喧 轩 炫 绚 眩 渲 漩
+S	xue	学 雪 血 削 穴 靴 薛 谑
+S	xun	寻 讯 训 巡 迅 循 询 旬 熏 驯 逊 勋 汛 殉 巽
+S	ya	呀 压 牙 亚 押 芽 鸭 雅 哑 崖 鸦 讶 涯 娅 蚜
+S	yan	眼 言 演 研 严 颜 验 烟 延 沿 盐 岩 燕 厌 宴 掩 艳 咽 炎 雁 淹 檐 阎 焰 砚 谚 堰 彦
+S	yang	样 养 阳 扬 洋 羊 氧 仰 央 痒 秧 殃 漾 佯 疡
+S	yao	要 药 摇 咬 腰 妖 邀 遥 耀 谣 窑 尧 瑶 姚 肴 舀
+S	ye	也 夜 业 叶 爷 野 液 耶 冶 咽 椰 腋 烨
+S	yi	一 以 已 意 义 议 医 依 易 移 异 益 亿 艺 译 疑 遗 乙 仪 宜 翼 亦 椅 抑 毅 役 疫 忆 溢 谊 夷 姨 蚁 裔 诣 漪 逸
+S	yin	因 引 音 银 印 阴 饮 隐 吟 殷 瘾 姻 荫 尹 淫 蚓
+S	ying	应 影 迎 英 营 赢 硬 映 樱 婴 鹰 盈 莹 荧 蝇 颖
+S	yo	哟
+S	yong	用 永 拥 勇 涌 泳 庸 咏 踊 佣 雍 臃
+S	you	有 又 由 游 油 友 优 邮 犹 幽 忧 幼 诱 佑 右 悠 尤 柚 鱿
+S	yu	于 与 语 雨 鱼 育 预 遇 玉 余 域 欲 愈 狱 愉 羽 予 宇 誉 娱 愚 渔 郁 喻 裕 浴 御 寓 渝 隅 粥 蔚 芋 榆
+S	yuan	元 原 员 园 远 愿 院 源 缘 怨 援 猿 冤 渊 苑 鸳 袁
+S	yue	月 越 约 乐 跃 阅 悦 岳 粤 曰
+S	yun	云 运 允 晕 孕 韵 匀 陨 蕴 酝 芸 熨
+S	za	杂 扎 砸 咋 匝 咂
+S	zai	在 再 载 灾 仔 栽 宰 崽
+S	zan	赞 暂 咱 攒 簪
+S	zang	脏 葬 藏 赃 臧
+S	zao	早 造 遭 糟 燥 噪 澡 灶 枣 凿 皂 躁 藻
+S	ze	则 责 择 泽 侧 咋 啧 仄
+S	zei	贼
+S	zen	怎 谮
+S	zeng	增 曾 赠 憎 锃
+S	zha	扎 炸 查 眨 榨 渣 闸 诈 札 乍 蜡 栅
+S	zhai	摘 窄 债 宅 斋 寨 翟
+S	zhan	战 站 占 展 粘 斩 崭 沾 盏 栈 湛 颤 绽 瞻 毡
+S	zhang	长 张 章 涨 账 丈 障 掌 胀 仗 樟 彰 蟑 嶂
+S	zhao	找 着 照 招 召 赵 朝 兆 罩 沼 嘲 肇 爪
+S	zhe	这 着 者 折 哲 遮 浙 蔗 辙 辄 蛰
+S	zhei	这
+S	zhen	真 阵 针 镇 振 震 珍 侦 枕 诊 斟 贞 帧 榛
+S	zheng	正 政 整 争 证 征 挣 症 郑 蒸 睁 筝 狰
+S	zhi	之 只 知 直 制 指 支 职 治 志 至 纸 止 质 致 值 织 植 执 置 智 枝 汁 芝 脂 肢 址 滞 殖 侄 掷 趾 旨 咫 挚 峙
+S	zhong	中 种 重 众 钟 终 忠 肿 仲 衷 踵
+S	zhou	周 州 洲 轴 昼 皱 骤 舟 粥 宙 肘 帚 咒
+S	zhu	主 住 注 助 著 猪 珠 柱 祝 筑 煮 逐 驻 诸 朱 株 嘱 拄 贮 铸 瞩 烛 蛛 蛀
+S	zhua	抓 爪
+S	zhuai	拽
+S	zhuan	转 专 传 赚 砖 撰 篆
+S	zhuang	装 壮 状 撞 庄 桩 妆 幢
+S	zhui	追 坠 缀 锥 椎 赘
+S	zhun	准 谆
+S	zhuo	桌 捉 卓 著 琢 浊 拙 酌 灼 茁 啄
+S	zi	子 自 字 资 紫 仔 滋 姿 咨 姊 兹 梓 渍 淄 孜
+S	zong	总 从 宗 棕 踪 纵 综 粽
+S	zou	走 奏 揍 邹
+S	zu	组 族 足 祖 租 阻 卒 诅 俎
+S	zuan	钻 赚 纂 攥
+S	zui	最 嘴 罪 醉 咀
+S	zun	尊 遵 樽 鳟
+S	zuo	做 作 坐 左 座 昨 琢 撮 佐 唑
+P	aiguo	爱国
+P	aihao	爱好
+P	aiqing	爱情
+P	airen	爱人
+P	anbao	安保
+P	anggui	昂贵
+P	anjiantongdao	安检通道
+P	anjing	安静
+P	anpai	安排
+P	anquan	安全
+P	anquangan	安全感
+P	anshi	按时
+P	anwei	安慰
+P	anzhao	按照
+P	anzhuang	安装
+P	anzhuo	安卓
+P	aodaliya	澳大利亚
+P	aomen	澳门
+P	aomiao	奥妙
+P	ayi	阿姨
+P	baba	爸爸
+P	bacao	拔草
+P	baibai	拜拜
+P	baidu	百度
+P	baifang	拜访
+P	baijiu	白酒
+P	baike	百科
+P	bainian	拜年
+P	baituo	拜托
+P	baiyun	白云
+P	bali	巴黎
+P	banben	版本
+P	banfa	办法
+P	bangmang	帮忙
+P	bangong	办公
+P	bangonglou	办公楼
+P	bangongshi	办公室
+P	bangwoyixia	帮我一下
+P	bangzhu	帮助
+P	banquan	版权
+P	banxiaoshi	半小时
+P	banye	半夜
+P	banzhang	班长
+P	banzheng	办证
+P	baoan	保安
+P	baobao	宝宝
+P	baobeimen	宝贝们
+P	baobiao	报表
+P	baocun	保存
+P	baodao	报道
+P	baogao	报告
+P	baogui	宝贵
+P	baohu	保护
+P	baojing	报警
+P	baokuan	爆款
+P	baoshe	报社
+P	baoxian	保险
+P	baoxiao	报销
+P	baoxiu	保修
+P	baoyou	包邮
+P	baoyuan	抱怨
+P	baozha	爆炸
+P	baozheng	保证
+P	baozhi	报纸 保质
+P	baozhong	保重
+P	baozhuang	包装
+P	baozi	包子
+P	bayue	八月
+P	beibao	背包
+P	beifang	北方
+P	beijing	北京 背景
+P	beishang	悲伤
+P	beiwanglu	备忘录
+P	beizhu	备注
+P	beizi	被子 杯子
+P	benlai	本来
+P	benling	本领
+P	benshen	本身
+P	benshiji	本世纪
+P	bianhua	变化
+P	bianle	变了
+P	bianli	便利
+P	bianlidian	便利店
+P	bianlun	辩论
+P	bianyi	编译
+P	biaobai	表白
+P	biaoda	表达
+P	biaoqian	标签
+P	biaoqing	表情
+P	biaoqingbao	表情包
+P	biaoshi	表示
+P	biaoti	标题
+P	biaoxian	表现
+P	biaoyan	表演
+P	biaoyang	表扬
+P	biaozhun	标准
+P	bici	彼此
+P	biechidao	别迟到
+P	biedanxin	别担心
+P	biehaipa	别害怕
+P	biekexi	别客气
+P	biekou	别扭
+P	bieku	别哭
+P	biemafan	别麻烦
+P	bieren	别人
+P	bieshengqi	别生气
+P	bieshu	别墅
+P	biewang	别忘
+P	biewangle	别忘了
+P	biexiao	别笑
+P	biji	笔记
+P	bijiao	比较
+P	bingbao	冰雹
+P	bingdu	病毒
+P	binggou	并购
+P	bingjia	病假
+P	bingkuai	冰块
+P	bingqie	并且
+P	bingxiang	冰箱
+P	biran	必然
+P	bisai	比赛
+P	bixu	必须
+P	biyao	必要
+P	biye	毕业
+P	biyezheng	毕业证
+P	bizi	鼻子
+P	bobo	伯伯
+P	bofang	播放
+P	bohui	驳回
+P	bowuguan	博物馆
+P	bowuyuan	博物院
+P	bozi	脖子
+P	buan	不安
+P	bubian	不便
+P	bucuo	不错
+P	buduan	不断
+P	bufen	部分
+P	bugan	不敢
+P	bugou	不够
+P	buguan	不管
+P	buguo	不过
+P	buhaoyisi	不好意思
+P	buhuo	补货
+P	bujian	不见
+P	bukeqi	不客气
+P	bukeyi	不可以
+P	buliao	不料
+P	buman	不满
+P	bumingbai	不明白
+P	buneng	不能
+P	buran	不然
+P	buru	不如
+P	bushi	不是
+P	bushu	部署
+P	bushufu	不舒服
+P	butong	不同
+P	buxiban	补习班
+P	buxing	不行
+P	buxuyao	不需要
+P	buyao	不要
+P	buyong	不用
+P	buyongxie	不用谢
+P	buzhi	不知
+P	buzhidao	不知道
+P	buzhu	不住
+P	buzuo	不做
+P	caichan	财产
+P	caidan	菜单
+P	caifu	财富
+P	caigan	才干
+P	caigou	采购
+P	caihong	彩虹
+P	cailiao	材料
+P	caineng	才能
+P	caishichang	菜市场
+P	caiwu	财务
+P	cangchu	仓储
+P	cangku	仓库
+P	canguan	参观
+P	cangying	苍蝇
+P	canjia	参加
+P	cankao	参考
+P	cankaowenxian	参考文献
+P	canting	餐厅
+P	caochang	操场
+P	caomei	草莓
+P	caoxin	操心
+P	caoyuan	草原
+P	caozuo	操作
+P	cehua	策划
+P	ceshi	测试
+P	cesuo	厕所
+P	chabie	差别
+P	chabuduo	差不多
+P	chadian	差点
+P	chaguan	茶馆
+P	chaju	差距
+P	chakan	查看
+P	changge	唱歌
+P	changjing	场景
+P	changsha	长沙
+P	changsheng	昌盛
+P	changshi	尝试
+P	changsuo	场所
+P	changxiao	畅销
+P	changyuan	长远
+P	chanjia	产假
+P	chanliang	产量
+P	chanpin	产品
+P	chaocai	炒菜
+P	chaofan	炒饭
+P	chaoguo	超过
+P	chaoliu	潮流
+P	chaoshi	超市
+P	chaoxiao	嘲笑
+P	chaping	差评
+P	chaxun	查询
+P	chedai	车贷
+P	chedi	彻底
+P	chejian	车间
+P	cheliang	车辆
+P	chengben	成本
+P	chengdan	承担
+P	chengdu	成都 程度
+P	chengfen	成分
+P	chenggong	成功
+P	chengguo	成果
+P	chengji	成绩
+P	chengjiu	成就
+P	chengjiugan	成就感
+P	chengli	成立
+P	chengren	承认
+P	chengshi	诚实 城市
+P	chengshu	成熟
+P	chengwei	成为
+P	chengxin	诚信
+P	chengxu	程序
+P	chengxuyuan	程序员
+P	chengzhang	成长
+P	chengzi	橙子
+P	chenmo	沉默
+P	chenshan	衬衫
+P	chezhan	车站
+P	chidao	迟到
+P	chifan	吃饭
+P	chiwanle	吃完了
+P	chixu	持续
+P	chiyao	吃药
+P	chongdian	充电
+P	chongfen	充分
+P	chongfu	重复
+P	chonggou	重构
+P	chongman	充满
+P	chongqing	重庆
+P	chongtu	冲突
+P	chongwu	宠物
+P	chongxin	重新
+P	chongzhi	充值
+P	chongzu	重组
+P	choudian	抽烟
+P	choulian	丑陋
+P	chouxiang	抽象
+P	chuanbo	传播
+P	chuanghu	窗户
+P	chuanglian	窗帘
+P	chuangshiren	创始人
+P	chuangtai	窗台
+P	chuangxin	创新
+P	chuangye	创业
+P	chuangzao	创造
+P	chuban	出版
+P	chubanshe	出版社
+P	chuchai	出差
+P	chufa	出发
+P	chufang	厨房
+P	chufei	除非
+P	chuli	处理
+P	chulian	初恋
+P	chuliqi	处理器
+P	chuna	出纳
+P	chunjie	春节
+P	chuntian	春天
+P	chuqu	出去
+P	chushengzheng	出生证
+P	chuxian	出现
+P	chuzuche	出租车
+P	cidian	词典
+P	cihui	词汇
+P	citui	辞退
+P	ciwai	此外
+P	cixin	慈心
+P	cizhi	辞职
+P	conglai	从来
+P	congming	聪明
+P	congqian	从前
+P	cunchu	存储
+P	cunkuan	存款
+P	cunzai	存在
+P	cuoshi	措施
+P	cuowu	错误
+P	daban	打扮
+P	dabian	大便
+P	dabu	大步
+P	dadao	达到
+P	dadou	大豆
+P	dafo	大佛
+P	dagai	大概
+P	dage	大哥
+P	daguo	大国
+P	dahui	大会
+P	daibiao	代表
+P	daigou	代购
+P	daikuan	贷款
+P	daili	代理
+P	dailing	带领
+P	daima	代码
+P	daishou	代收
+P	daiyu	待遇
+P	dajia	大家
+P	dajiahao	大家好
+P	dajian	搭建
+P	dajie	大姐
+P	daka	打卡
+P	dalian	大连
+P	daliang	大量
+P	dalu	大陆
+P	dama	大妈
+P	danbaozhi	蛋白质
+P	dancheng	单程
+P	danchun	单纯
+P	dandang	担当
+P	dandiao	单调
+P	dandu	单独
+P	dangan	档案
+P	danganguan	档案馆
+P	dangdai	当代
+P	dangdi	当地
+P	dangnian	当年
+P	dangqian	当前
+P	dangran	当然
+P	dangshi	当时
+P	dangxia	当下
+P	dangzhong	当中
+P	danian	大年
+P	danshi	但是
+P	danwei	单位
+P	danxin	担心
+P	danyuan	单元
+P	danyuanlou	单元楼
+P	daoda	到达
+P	daodan	导弹
+P	daode	道德
+P	daohang	导航
+P	daojiale	到家了
+P	daojishi	倒计时
+P	daoli	道理
+P	daolu	道路
+P	daoyan	导演
+P	daoyu	岛屿
+P	daozhi	导致
+P	daqi	大气
+P	daqiao	大桥
+P	daren	大人
+P	dasao	打扫
+P	dashu	大叔
+P	dashuju	大数据
+P	dasuan	打算
+P	datian	大天
+P	datui	大腿
+P	daxiang	大象
+P	daxiongmao	大熊猫
+P	daxue	大学
+P	dayue	大约
+P	dazao	打造
+P	dazhe	打折
+P	dazhen	打针
+P	dedao	得到
+P	deguo	德国
+P	dengdai	等待
+P	dengji	等级
+P	dengjipai	登机牌
+P	denglu	登录
+P	dengwoyixia	等我一下
+P	dengyixia	等一下
+P	dengyu	等于
+P	deyi	得意
+P	diancai	点菜
+P	dianchi	电池
+P	diandongche	电动车
+P	diandongqiche	电动汽车
+P	dianfei	电费
+P	dianhua	电话
+P	dianli	电力
+P	dianliang	电量
+P	diannao	电脑
+P	dianshi	电视
+P	dianshitai	电视台
+P	dianti	电梯
+P	dianying	电影
+P	dianyingyuan	电影院
+P	dianzan	点赞
+P	dianzi	电子 点子
+P	diaocha	调查
+P	diaodong	调动
+P	diaoyu	钓鱼
+P	diaozheng	调整
+P	dibiao	地标
+P	didao	地道
+P	didi	弟弟
+P	didian	地点
+P	didu	低度
+P	dier	第二
+P	difang	地方
+P	dili	地理
+P	dingdan	订单
+P	dingwei	定位
+P	dingyi	定义
+P	dingzhi	定制
+P	diqiu	地球
+P	diqu	地区
+P	ditan	低碳
+P	ditie	地铁
+P	ditiezhan	地铁站
+P	ditu	地图
+P	diwei	地位
+P	dixin	底薪
+P	dixing	地形
+P	diyi	第一
+P	dizhi	地址
+P	dongbei	东北
+P	donghua	动画
+P	dongjing	东京 动静
+P	dongle	懂了
+P	dongli	动力
+P	dongnan	东南
+P	dongshi	董事
+P	dongshile	懂事了
+P	dongshizhang	董事长
+P	dongtian	冬天
+P	dongwu	动物
+P	dongwuyuan	动物园
+P	dongzuo	动作
+P	doujiang	豆浆
+P	doukeyi	都可以
+P	douyin	抖音
+P	duanlian	锻炼
+P	duanluo	段落
+P	duanshipin	短视频
+P	duanxin	短信
+P	duche	堵车
+P	duibi	对比
+P	duibidu	对比度
+P	duibudui	对不对
+P	duibuqi	对不起
+P	duifang	对方
+P	duimian	对面
+P	duishou	对手
+P	duiwu	队伍
+P	duixiang	对象
+P	duiyu	对于
+P	duocai	多彩
+P	duochang	多长
+P	duoci	多次
+P	duoduo	多多
+P	duoduoguanzhao	多多关照
+P	duoduozhijiao	多多指教
+P	duome	多么
+P	duoshao	多少
+P	duoshaojian	多少件
+P	duoshaoqian	多少钱
+P	duoshu	多数
+P	duoyu	多余
+P	duoyun	多云
+P	duozhong	多种
+P	dutong	肚痛
+P	duzi	肚子
+P	duzitong	肚子痛
+P	ehua	恶化
+P	eluosi	俄罗斯
+P	erduo	耳朵
+P	erji	耳机
+P	erqie	而且
+P	ertong	儿童
+P	erweima	二维码
+P	eryi	而已
+P	eryue	二月
+P	fabiao	发表
+P	fabu	发布
+P	fada	发达
+P	fadong	发动
+P	fagui	法规
+P	faguo	法国
+P	fahui	发挥
+P	fahuo	发货
+P	falu	法律
+P	falv	法律
+P	faming	发明
+P	fandian	饭店
+P	fandui	反对
+P	faner	反而
+P	fanfu	反复
+P	fangai	妨碍
+P	fangan	方案
+P	fangbian	方便
+P	fangdai	房贷
+P	fangfa	方法
+P	fangjia	放假
+P	fangjian	房间
+P	fangman	放慢
+P	fangmian	方面
+P	fangpin	仿品
+P	fangqi	放弃
+P	fangshi	方式
+P	fangsong	放松
+P	fangxiang	方向
+P	fangxin	放心
+P	fangxue	放学
+P	fangzhi	防止
+P	fangzu	房租
+P	fankui	反馈
+P	fanmang	繁忙
+P	fanrong	繁荣
+P	fansi	反思
+P	fanwei	范围
+P	fanyi	翻译
+P	fanying	反映
+P	fanzheng	反正
+P	fapiao	发票
+P	fashao	发烧
+P	fasheng	发生
+P	fasong	发送
+P	faxian	发现
+P	faxing	发行
+P	fayan	发言
+P	fayin	发音
+P	fayuan	法院
+P	fazhan	发展
+P	fazhi	法治
+P	feichang	非常
+P	feichangbang	非常棒
+P	feichangbaoqian	非常抱歉
+P	feichangduo	非常多
+P	feichangganxie	非常感谢
+P	feichanghao	非常好
+P	feichanghaochi	非常好吃
+P	feichangxihuan	非常喜欢
+P	feichuan	飞船
+P	feiji	飞机
+P	feijimoshi	飞行模式
+P	feiyong	费用
+P	fenbie	分别
+P	fenbu	分布
+P	fendou	奋斗
+P	fengfu	丰富
+P	fengge	风格
+P	fengjing	风景
+P	fengshan	风扇
+P	fengxian	风险
+P	fenlei	分类
+P	fenshou	分手
+P	fenshu	分数
+P	fensi	粉丝
+P	fenxi	分析
+P	fenxiang	分享
+P	fenzhi	分支
+P	fenzhong	分钟
+P	fouding	否定
+P	fouze	否则
+P	fudan	负担
+P	fujian	附件
+P	fujin	附近
+P	fukuan	付款
+P	fuli	福利
+P	fulu	附录
+P	fumu	父母
+P	fupan	复盘
+P	fuqiang	富强
+P	fuwu	服务
+P	fuwuduan	服务端
+P	fuwuqi	服务器
+P	fuxi	复习
+P	fuza	复杂
+P	fuze	负责
+P	fuzeren	负责人 负责任
+P	fuzhai	负债
+P	fuzhi	复制
+P	fuzhuang	服装
+P	fuzhuangdian	服装店
+P	fuzong	副总
+P	gaibian	改变
+P	gaige	改革
+P	gaikuo	概括
+P	gainian	概念
+P	gaishan	改善
+P	gaizao	改造
+P	gaizhang	盖章
+P	gaizheng	改正
+P	gandong	感动
+P	ganen	感恩
+P	gangcai	刚才
+P	gangdaojia	刚到家
+P	ganggang	刚刚
+P	gangwei	岗位
+P	ganjing	干净
+P	ganjue	感觉
+P	gankai	感慨
+P	gankuaile	赶快来
+P	ganmao	感冒
+P	ganqing	感情
+P	ganran	感染
+P	ganshou	感受
+P	ganwu	感悟
+P	ganxie	感谢
+P	ganxing	感性
+P	ganyu	敢于
+P	gaobai	告白
+P	gaobie	告别
+P	gaochao	高潮
+P	gaodang	高档
+P	gaodu	高度
+P	gaofeng	高峰
+P	gaoji	高级
+P	gaokao	高考
+P	gaosu	告诉 高速
+P	gaosugonglu	高速公路
+P	gaotie	高铁
+P	gaotiepiao	高铁票
+P	gaoxiao	高效
+P	gaoxing	高兴
+P	gaoyuan	高原
+P	gebie	个别
+P	gedi	各地
+P	gege	哥哥
+P	genben	根本
+P	gengduo	更多
+P	genghao	更好
+P	gengjia	更加
+P	gengxin	更新
+P	genju	根据
+P	gerenshui	个人税
+P	gexing	个性
+P	gezhong	各种
+P	gezi	鸽子 各自
+P	gonganju	公安局
+P	gongbu	公布
+P	gongchang	工厂
+P	gongcheng	工程
+P	gongchengshi	工程师
+P	gongdao	公道
+P	gongdi	工地
+P	gongfei	公费
+P	gongfu	功夫
+P	gonggong	公共
+P	gongji	攻击
+P	gongjiao	公交
+P	gongjiaoche	公交车
+P	gongjiaozhan	公交站
+P	gongjijin	公积金
+P	gongju	工具
+P	gongke	功课
+P	gongli	公里
+P	gongneng	功能
+P	gongping	公平
+P	gongren	工人
+P	gongshang	工伤
+P	gongshangju	工商局
+P	gongshi	公式
+P	gongsi	公司
+P	gongtong	共同
+P	gongxi	恭喜
+P	gongxian	贡献
+P	gongxifacai	恭喜发财
+P	gongye	工业
+P	gongyi	公益
+P	gongying	供应 共赢
+P	gongyu	公寓
+P	gongyuan	公园
+P	gongzheng	公正
+P	gongzhengchu	公证处
+P	gongzi	工资
+P	gongzuo	工作
+P	gongzuoshunli	工作顺利
+P	goucheng	构成
+P	goumai	购买
+P	goutong	沟通
+P	gouwu	购物
+P	guafeng	刮风
+P	guaiwu	怪物
+P	guancha	观察
+P	guanchang	官场
+P	guandian	观点
+P	guanfang	官方
+P	guangbo	广播
+P	guangbotai	广播台
+P	guangchang	广场
+P	guangda	广大
+P	guangfan	广泛
+P	guanggao	广告
+P	guangjie	逛街
+P	guangming	光明
+P	guangrong	光荣
+P	guangzhou	广州
+P	guanhuai	关怀
+P	guanjian	关键
+P	guanjun	冠军
+P	guanli	管理
+P	guanxi	关系
+P	guanxin	关心
+P	guanyu	关于
+P	guanzhong	观众
+P	guanzhu	关注
+P	guchui	鼓吹
+P	gudai	古代
+P	gudan	孤单
+P	gudian	古典
+P	gudong	股东
+P	gudu	孤独
+P	gufen	股份
+P	guge	谷歌
+P	gugong	故宫
+P	guiding	规定
+P	guifan	规范
+P	guilv	规律
+P	guimi	闺蜜
+P	guimo	规模
+P	guina	归纳
+P	guishugan	归属感
+P	guize	规则
+P	guizhong	贵重
+P	gujia	骨架
+P	guli	鼓励
+P	guocheng	过程
+P	guodu	过渡
+P	guofen	过分
+P	guoji	国际
+P	guojia	国家
+P	guomin	过敏
+P	guonian	过年
+P	guoqu	过去
+P	guoshu	果树
+P	guowang	国王
+P	guozhi	果汁
+P	guozong	果冻
+P	gupiao	股票
+P	gushi	故事
+P	guwen	顾问
+P	guxiang	故乡
+P	guzhang	故障
+P	guzhen	古镇
+P	guzhi	估值
+P	haerbin	哈尔滨
+P	haibian	海边
+P	haibucuo	还不错
+P	haidao	海岛
+P	haiguan	海关
+P	haimeikai	还没开
+P	haimeiyou	还没有
+P	haipa	害怕
+P	haishang	海上
+P	haishi	还是
+P	haishuo	还说
+P	haitun	海豚
+P	haixia	海峡
+P	haixian	海鲜
+P	haixiu	害羞
+P	haiyang	海洋
+P	haiyangguan	海洋馆
+P	haiyou	还有
+P	haizai	还在
+P	haizi	孩子
+P	hanbao	汉堡
+P	hanchao	寒潮
+P	hangban	航班
+P	hangkong	航空
+P	hanguo	韩国
+P	hangye	行业
+P	hangzhou	杭州
+P	hanjia	寒假
+P	hanleng	寒冷
+P	hanyi	含义
+P	hanzi	汉字
+P	haobuhao	好不好
+P	haochi	好吃
+P	haochu	好处
+P	haode	好的
+P	haogaoxiao	好搞笑
+P	haohe	好喝
+P	haojiandan	好简单
+P	haojiu	好久
+P	haojiubujian	好久不见
+P	haokeai	好可爱
+P	haole	好了
+P	haoma	号码 好吗
+P	haomei	好美
+P	haonan	好难
+P	haopengyou	好朋友
+P	haoping	好评
+P	haoqiguai	好奇怪
+P	haoqixin	好奇心
+P	haoshenqi	好神奇
+P	haoshuai	好帅
+P	haoweixian	好危险
+P	haowu	毫无
+P	haowuliao	好无聊
+P	haoxiang	好像
+P	haoxiangni	好想你
+P	haoxiangshi	好像是
+P	haoxingfu	好幸福
+P	haoxinku	好辛苦
+P	haoyou	好友
+P	hebing	合并
+P	hefa	合法
+P	hege	合格
+P	hehao	和好
+P	hehua	荷花
+P	hehuoren	合伙人
+P	heian	黑暗
+P	heibai	黑白
+P	heiban	黑板
+P	heimingdan	黑名单
+P	heli	合理
+P	heliu	河流
+P	henda	很大
+P	henduo	很多
+P	henei	河内
+P	hengxiang	横向
+P	hengxin	恒心
+P	henhao	很好
+P	henkaixin	很开心
+P	henkuai	很快
+P	henlei	很累
+P	henleng	很冷
+P	hennan	很难
+P	henpiaoliang	很漂亮
+P	henre	很热
+P	henshao	很少
+P	henxihuan	很喜欢
+P	heping	和平
+P	heshi	合适
+P	hetong	合同
+P	hewanle	喝完了
+P	hexie	和谐
+P	hexin	核心
+P	hezi	盒子
+P	hezuo	合作
+P	hongcha	红茶
+P	hongda	宏大
+P	hongjiu	红酒
+P	honglvdeng	红绿灯
+P	hongse	红色
+P	hongshaorou	红烧肉
+P	houduan	后端
+P	houguo	后果
+P	houhui	后悔
+P	houjishi	候机室
+P	houlai	后来
+P	houmian	后面
+P	houtian	后天
+P	houxuan	候选
+P	houzi	猴子
+P	huadian	花店
+P	huaduo	花朵
+P	huafei	话费
+P	huahua	画画
+P	huainian	怀念
+P	huanbao	环保
+P	huanbaoju	环保局
+P	huangdi	皇帝
+P	huangse	黄色
+P	huangzhang	慌张
+P	huanhuo	换货
+P	huanjie	缓解
+P	huanjing	环境
+P	huanle	欢乐
+P	huanxiang	幻想
+P	huanying	欢迎
+P	huanyingguanglin	欢迎光临
+P	huanzhe	患者
+P	huasuan	划算
+P	huati	话题
+P	huawei	华为
+P	huaxue	化学
+P	huaxuechang	滑雪场
+P	hudie	蝴蝶
+P	huida	回答
+P	huifu	回复 恢复
+P	huigui	回归
+P	huigun	回滚
+P	huiguo	回国
+P	huijia	回家
+P	huijialushang	回家路上
+P	huijian	会见
+P	huikuan	汇款
+P	huilai	回来
+P	huishou	回收
+P	huitou	回头
+P	huixiang	回想
+P	huiyi	会议 回忆
+P	huiyishi	会议室
+P	huiyuan	会员
+P	huizhang	会长
+P	hukou	户口
+P	hulianwang	互联网
+P	hunjia	婚假
+P	hunli	婚礼
+P	hunluan	混乱
+P	hunyin	婚姻
+P	huoban	伙伴
+P	huoche	火车
+P	huochepiao	火车票
+P	huochezhan	火车站
+P	huode	获得
+P	huodong	活动
+P	huoer	活儿
+P	huoguo	火锅
+P	huojian	火箭
+P	huoli	活力
+P	huowu	货物
+P	huoxing	火星
+P	huozhe	或者
+P	hupo	湖泊
+P	hushi	护士
+P	huxi	呼吸
+P	huxiang	互相
+P	huzhao	护照
+P	huzhiming	胡志明
+P	jiaban	加班
+P	jiage	价格
+P	jiagou	架构
+P	jiakuai	加快
+P	jiamao	假冒
+P	jianada	加拿大
+P	jianbang	肩膀
+P	jiancha	检查
+P	jianchayuan	检察院
+P	jiandan	简单
+P	jiangdi	降低
+P	jianghe	江河
+P	jiangjin	奖金
+P	jiangke	讲课
+P	jianglai	将来
+P	jiangnan	江南
+P	jiangzhi	降职
+P	jiankang	健康
+P	jiankong	监控
+P	jianli	简历
+P	jianpai	减排
+P	jianpan	键盘
+P	jianqiang	坚强
+P	jianrong	兼容
+P	jianshao	减少
+P	jianshen	健身
+P	jianshenfang	健身房
+P	jianyi	建议
+P	jianzhi	简直
+P	jiaoao	骄傲
+P	jiaohu	交互
+P	jiaoliu	交流
+P	jiaoqi	交期
+P	jiaoqu	郊区
+P	jiaoshi	教室
+P	jiaotongju	交通局
+P	jiaowei	教委
+P	jiaoxun	教训
+P	jiaoyu	教育
+P	jiaozi	饺子
+P	jiaqi	假期
+P	jiaqiang	加强
+P	jiaren	家人
+P	jiashizheng	驾驶证
+P	jiayou	加油
+P	jiayouzhan	加油站
+P	jiazhi	价值
+P	jiben	基本
+P	jichang	机场
+P	jicheng	集成
+P	jichu	基础
+P	jidan	鸡蛋
+P	jide	记得
+P	jidele	记得了
+P	jidong	激动
+P	jiduan	极端
+P	jiedaishi	接待室
+P	jiedi	姐弟
+P	jiegou	结构
+P	jieguo	结果
+P	jiehe	结合
+P	jiehun	结婚
+P	jiehunzheng	结婚证
+P	jiejie	姐姐
+P	jiejue	解决
+P	jiekou	借口 接口
+P	jielun	结论
+P	jiemu	节目
+P	jieneng	节能
+P	jieri	节日
+P	jieshao	介绍
+P	jieshou	接收 接受
+P	jieshu	结束
+P	jietou	街头
+P	jietu	截图
+P	jiewei	结尾
+P	jiexi	解析
+P	jieyue	节约
+P	jiezhang	结账
+P	jiezhi	戒指
+P	jiezou	节奏
+P	jifen	积分
+P	jigou	机构
+P	jihua	计划
+P	jihui	机会
+P	jiji	积极
+P	jijie	季节
+P	jijin	基金
+P	jilu	记录
+P	jilupian	纪录片
+P	jilv	纪律
+P	jimo	寂寞
+P	jinbu	进步
+P	jinchukou	进出口
+P	jindai	近代
+P	jindu	进度
+P	jingcai	精彩
+P	jingcha	警察
+P	jingchang	经常
+P	jingdian	景点 经典
+P	jingdong	京东
+P	jingfei	经费
+P	jingguo	经过
+P	jingji	经济
+P	jingli	经理 经历
+P	jingqi	惊奇
+P	jingshen	精神
+P	jingtou	镜头
+P	jingya	惊讶
+P	jingyan	经验
+P	jingye	敬业
+P	jingyin	静音
+P	jingyu	鲸鱼
+P	jingzheng	竞争
+P	jinian	纪念
+P	jinianri	纪念日
+P	jinjie	进阶
+P	jinjing	精进
+P	jinlai	进来
+P	jinli	尽力
+P	jinliang	尽量
+P	jinmao	金毛
+P	jinmi	紧密
+P	jinnian	今年
+P	jinnianchu	今年初
+P	jinru	进入
+P	jinshen	谨慎
+P	jintian	今天
+P	jinxing	进行
+P	jinyibu	进一步
+P	jinyu	金鱼
+P	jinzhang	紧张
+P	jinzhi	禁止
+P	jipiao	机票
+P	jiqiao	技巧
+P	jiqiren	机器人
+P	jirou	鸡肉
+P	jishi	即使
+P	jishu	技术
+P	jisuanqi	计算器
+P	jiuba	酒吧
+P	jiudian	酒店
+P	jiufen	纠纷
+P	jiujing	究竟
+P	jiujinshan	旧金山
+P	jiuyuan	救援
+P	jiuyue	九月
+P	jixiao	绩效
+P	jixu	继续
+P	jiyu	机遇
+P	jizhu	记住
+P	jizhule	记住了
+P	juanxian	捐献
+P	juben	剧本
+P	jubu	局部
+P	juda	巨大
+P	juede	觉得
+P	jueding	决定
+P	juedui	绝对
+P	jueduishi	绝对是
+P	juese	角色
+P	juesuan	决算
+P	juexin	决心
+P	juhua	菊花
+P	juhui	聚会
+P	jujue	拒绝
+P	juli	距离
+P	jumian	局面
+P	jumin	居民
+P	jundui	军队
+P	junshi	军事
+P	jushou	拒收
+P	juti	具体
+P	juzhu	居住
+P	juzi	橘子
+P	kafei	咖啡
+P	kafeiguan	咖啡馆
+P	kafeiting	咖啡厅
+P	kaicai	开采
+P	kaichang	开场
+P	kaiche	开车
+P	kaifa	开发
+P	kaifang	开放
+P	kaihua	开花
+P	kaihui	开会
+P	kaimen	开门
+P	kaimu	开幕
+P	kaishi	开始
+P	kaishile	开始了
+P	kaishui	开水
+P	kaixin	开心
+P	kaixue	开学
+P	kaizhan	开展
+P	kanbing	看病
+P	kandao	看到
+P	kandaole	看到了
+P	kandianying	看电影
+P	kanfa	看法
+P	kanjian	看见
+P	kanlai	看来
+P	kanshou	看守
+P	kanwang	看望
+P	kanwanle	看完了
+P	kanxiaoshuo	看小说
+P	kaohe	考核
+P	kaolv	考虑
+P	kaoping	考评
+P	kaoqin	考勤
+P	kaoshi	考试
+P	kaoya	烤鸭
+P	kaoyan	考研
+P	katong	卡通
+P	keai	可爱
+P	keben	课本
+P	kechixu	可持续
+P	kefu	客服
+P	keguan	客观
+P	kehu	客户
+P	kehuduan	客户端
+P	keji	科技
+P	kekao	可靠
+P	kele	可乐
+P	keli	颗粒
+P	kending	肯定
+P	keneng	可能
+P	kenengshi	可能是
+P	kepa	可怕
+P	keren	客人
+P	kesou	咳嗽
+P	keting	客厅
+P	kexi	可惜
+P	kexue	科学
+P	kexueyuan	科学院
+P	keyi	可以
+P	keyima	可以吗
+P	kongbai	空白
+P	kongbu	恐怖
+P	kongjian	空间
+P	konglong	恐龙
+P	kongpa	恐怕
+P	kongqi	空气
+P	kongque	孔雀
+P	kongtiao	空调
+P	kongzhi	控制
+P	kouhao	口号
+P	kouwei	口味
+P	kouyu	口语
+P	kuaidaole	快到了
+P	kuaidi	快递
+P	kuaidian	快点
+P	kuaidigui	快递柜
+P	kuaihuilai	快回来
+P	kuaiji	会计
+P	kuaile	快乐
+P	kuaisu	快速
+P	kuaiyidian	快一点
+P	kuanchang	宽敞
+P	kuandaifei	宽带费
+P	kuangjia	框架
+P	kuangquanshui	矿泉水
+P	kuanrong	宽容
+P	kuanshu	宽恕
+P	kuisun	亏损
+P	kunle	困了
+P	kunming	昆明
+P	kunnan	困难
+P	kuoda	扩大
+P	kuozhan	扩展
+P	kuzi	裤子
+P	laibin	来宾
+P	laidao	来到
+P	laiwang	来往
+P	laiyuan	来源
+P	lajiao	辣椒
+P	lajifenlei	垃圾分类
+P	langfei	浪费
+P	langman	浪漫
+P	lanqiu	篮球
+P	lanqiuchang	篮球场
+P	lanse	蓝色
+P	lanya	蓝牙
+P	laoban	老板
+P	laobanhao	老板好
+P	laobao	劳保
+P	laodong	劳动
+P	laogong	老公
+P	laohu	老虎
+P	laojia	老家
+P	laoniandaxue	老年大学
+P	laopo	老婆
+P	laoren	老人
+P	laoshi	老师
+P	laoshihao	老师好
+P	laoshu	老鼠
+P	laowai	老外
+P	laoyangzi	老样子
+P	laoying	老鹰
+P	leguan	乐观
+P	leisheng	雷声
+P	leisi	类似
+P	leixing	类型
+P	leiyu	雷雨
+P	lengjing	冷静
+P	lengmo	冷漠
+P	lianai	恋爱
+P	liangdu	亮度
+P	liangge	两个
+P	lianghao	良好
+P	liangkuai	凉快
+P	liangshi	粮食
+P	lianhe	联合
+P	lianjie	链接
+P	lianxi	联系
+P	lianxiren	联系人
+P	liaojie	了解
+P	liaotian	聊天
+P	licai	理财
+P	lichengbei	里程碑
+P	lieshi	劣势
+P	lifadian	理发店
+P	lihun	离婚
+P	lijie	理解
+P	likai	离开
+P	lingdao	领导
+P	linggan	灵感
+P	linghuo	灵活
+P	lingjian	零件
+P	lingshi	零食
+P	lingwai	另外
+P	lingxing	灵性
+P	lingyu	领域
+P	linju	邻居
+P	lirun	利润
+P	lishi	历史
+P	liuchang	流畅
+P	liucheng	流程
+P	liulanqi	浏览器
+P	liulian	榴莲
+P	liuliang	流量
+P	liuxing	流行
+P	liuxue	留学
+P	liuyan	留言
+P	liuyi	留意
+P	liuyue	六月
+P	lizhi	离职
+P	longzhong	隆重
+P	loushang	楼上
+P	louti	楼梯
+P	louxia	楼下
+P	luanqibazao	乱七八糟
+P	lunbo	轮播
+P	lunchuan	轮船
+P	lundun	伦敦
+P	lunwen	论文
+P	luoshanji	洛杉矶
+P	luxian	路线
+P	luxu	陆续
+P	luyin	录音
+P	luyouqi	路由器
+P	lvcha	绿茶
+P	lvse	绿色
+P	lvshi	律师
+P	lvxing	旅行
+P	lvyou	旅游
+P	lvyouju	旅游局
+P	mafan	麻烦
+P	mafanni	麻烦你
+P	maidan	买单
+P	maidaole	买到了
+P	maidongxi	买东西
+P	maimai	买卖
+P	maiwanle	卖完了
+P	malaixiya	马来西亚
+P	malatang	麻辣烫
+P	malu	马路
+P	mama	妈妈
+P	mangguo	芒果
+P	manglu	忙碌
+P	manhua	漫画
+P	manjian	满减
+P	manman	慢慢
+P	manmanchi	慢慢吃
+P	manmanzou	慢慢走
+P	mantou	馒头
+P	manyi	满意
+P	manyidian	慢一点
+P	manzu	满足
+P	manzugan	满足感
+P	maodun	矛盾
+P	maojin	毛巾
+P	maoxian	冒险
+P	maoyi	贸易
+P	maozi	帽子
+P	maque	麻雀
+P	mashang	马上
+P	mashangdao	马上到
+P	matou	码头
+P	mayi	蚂蚁
+P	meibanfa	没办法
+P	meigeren	每个人
+P	meiguanxi	没关系
+P	meigui	玫瑰
+P	meiguo	美国
+P	meihao	美好
+P	meili	美丽
+P	meimei	妹妹
+P	meinv	美女
+P	meirongyuan	美容院
+P	meishenme	没什么
+P	meishi	没事 美食
+P	meishiba	没事吧
+P	meishu	美术
+P	meitian	每天
+P	meiwenti	没问题
+P	meixiangdao	没想到
+P	meiyisi	没意思
+P	meiyou	没有
+P	meiyouren	没有人
+P	meiyouwenti	没有问题
+P	mengxiang	梦想
+P	menjin	门禁
+P	menkou	门口
+P	menling	门铃
+P	menpiao	门票
+P	mianbao	面包
+P	mianfei	免费
+P	mianji	面积
+P	mianlin	面临
+P	mianmao	面貌
+P	mianqiang	勉强
+P	mianshi	面试
+P	miantiao	面条
+P	mianzi	面子
+P	miaosha	秒杀
+P	miaoshu	描述
+P	miaoxie	描写
+P	miaozhong	秒钟
+P	mifan	米饭
+P	mifeng	蜜蜂
+P	mima	密码
+P	mingbai	明白
+P	mingcheng	名称
+P	mingling	命令
+P	mingnian	明年
+P	mingpai	名牌
+P	mingpian	名片
+P	mingque	明确
+P	mingren	名人
+P	mingtian	明天
+P	mingtianjian	明天见
+P	mingxi	明细
+P	mingxian	明显
+P	mingxing	明星
+P	mingyi	名义
+P	mingzi	名字
+P	minzhengju	民政局
+P	minzhu	民主
+P	minzu	民族
+P	mofang	模仿
+P	mohu	模糊
+P	moshi	模式
+P	motuoche	摩托车
+P	moxing	模型
+P	mubiao	目标
+P	mudi	目的
+P	mulu	目录
+P	muqian	目前
+P	muyulu	沐浴露
+P	naer	那儿
+P	nage	那个
+P	nageren	那个人
+P	naicha	奶茶
+P	naichadian	奶茶店
+P	nainai	奶奶
+P	naixin	耐心
+P	nali	那里 哪里
+P	name	那么
+P	nameduo	那么多
+P	namehao	那么好
+P	namekuai	那么快
+P	nanfang	南方
+P	nanguai	难怪
+P	nanguo	难过
+P	nanjing	南京
+P	nankan	难看
+P	nannv	男女
+P	nanpengyou	男朋友
+P	nanting	难听
+P	nanwang	难忘
+P	naodai	脑袋
+P	naozhong	闹钟
+P	nashishenme	那是什么
+P	naxie	那些
+P	neibu	内部
+P	neicun	内存
+P	neidi	内地
+P	neirong	内容
+P	neixin	内心
+P	nengbangwo	能帮我
+P	nengbuneng	能不能
+P	nengfou	能否
+P	nenggou	能够
+P	nengli	能力
+P	nengyuan	能源
+P	niandai	年代
+P	niangjia	娘家
+P	nianji	年纪
+P	nianjia	年假
+P	nianling	年龄
+P	nianqing	年轻
+P	nianqingren	年轻人
+P	nianxin	年薪
+P	nianzhongjiang	年终奖
+P	nihao	你好
+P	nihaoa	你好啊
+P	nihaoma	你好吗
+P	nimen	你们
+P	ningmeng	柠檬
+P	niunai	牛奶
+P	niupai	牛排
+P	niuren	牛人
+P	niurou	牛肉
+P	niuyue	纽约
+P	nongcun	农村
+P	nongjia	农家
+P	nongmin	农民
+P	nongye	农业
+P	nuanshuo	暖和
+P	nuli	努力
+P	nver	女儿
+P	nvpengyou	女朋友
+P	nvsheng	女生
+P	nvshi	女士
+P	nvxing	女性
+P	ouran	偶然
+P	ouzhou	欧洲
+P	paibian	排版
+P	paichusuo	派出所
+P	paidui	排队
+P	paixu	排序
+P	paizhao	拍照
+P	panduan	判断
+P	pangbian	旁边
+P	panwang	盼望
+P	paobu	跑步
+P	pashan	爬山
+P	peiban	陪伴
+P	peichang	赔偿
+P	peihe	配合
+P	peisong	配送
+P	peixun	培训
+P	peixunban	培训班
+P	peiyang	培养
+P	pendi	盆地
+P	pengyou	朋友
+P	pengyoumen	朋友们
+P	pengyouquan	朋友圈
+P	pianyi	便宜
+P	pianyidian	便宜点
+P	piaoliang	漂亮
+P	pifu	皮肤
+P	pijiu	啤酒
+P	piliang	批量
+P	pingan	平安
+P	pingankuaile	平安快乐
+P	pingban	平板
+P	pingchang	平常
+P	pingdeng	平等
+P	pingfan	平凡
+P	pingguo	苹果
+P	pingheng	平衡
+P	pingjia	评价
+P	pinglun	评论
+P	pingmu	屏幕
+P	pingpangqiu	乒乓球
+P	pingshi	平时
+P	pingyuan	平原
+P	pinpai	品牌
+P	pintuan	拼团
+P	pinyin	拼音
+P	pinzhi	品质
+P	pisa	披萨
+P	pochan	破产
+P	pohuai	破坏
+P	powei	颇为
+P	pubian	普遍
+P	pubu	瀑布
+P	putao	葡萄
+P	putong	普通
+P	putonghua	普通话
+P	qianbao	钱包
+P	qiandao	签到
+P	qianduan	前端
+P	qianfang	前方
+P	qiangda	强大
+P	qiangdiao	强调
+P	qianglie	强烈
+P	qianjing	前景
+P	qianli	潜力
+P	qianmian	前面
+P	qianming	签名
+P	qianshou	签收
+P	qiantian	前天
+P	qiantu	前途
+P	qianwanbuyao	千万不要
+P	qianxu	谦虚
+P	qianyue	签约
+P	qianzhang	签章
+P	qianzheng	签证
+P	qiaohe	巧合
+P	qiaomiao	巧妙
+P	qiche	汽车 骑车
+P	qichuang	起床
+P	qici	其次
+P	qidai	期待
+P	qidao	祈祷
+P	qidian	起点
+P	qie	企鹅
+P	qiehuan	切换
+P	qiezi	茄子
+P	qifa	启发
+P	qifen	气氛
+P	qihou	气候
+P	qiji	奇迹
+P	qijian	期间
+P	qilai	起来
+P	qinai	亲爱
+P	qinaide	亲爱的
+P	qingchu	清楚
+P	qingdan	清淡 清单
+P	qingdao	青岛
+P	qinggan	情感
+P	qingjia	请假
+P	qingjiao	请教
+P	qingkuang	情况
+P	qingnian	青年
+P	qingren	情人
+P	qingshaodeng	请稍等
+P	qingsong	轻松
+P	qingtian	晴天
+P	qingting	蜻蜓
+P	qingwen	请问
+P	qingxiang	倾向
+P	qingxing	情形
+P	qingxu	情绪
+P	qingzhu	庆祝
+P	qinjin	亲近
+P	qinlao	勤劳
+P	qinmen	亲们
+P	qinmi	亲密
+P	qinqi	亲戚
+P	qishi	其实
+P	qita	其他
+P	qiutian	秋天
+P	qiuzhi	求职
+P	qiye	企业
+P	qiyue	七月
+P	qizhong	其中
+P	qizi	妻子
+P	quanbu	全部
+P	quanju	全局
+P	quanli	权利
+P	quanmian	全面
+P	quanqiu	全球
+P	quanyi	权益
+P	quanzhan	全栈
+P	qubie	区别
+P	qudao	渠道
+P	qude	取得
+P	quedian	缺点
+P	queding	确定
+P	quefa	缺乏
+P	quehuo	缺货
+P	queren	确认
+P	queshi	确实
+P	quexian	缺陷
+P	qukuailian	区块链
+P	qukuan	取款
+P	qunian	去年
+P	quniandi	去年底
+P	qunliao	群聊
+P	qunzhong	群众
+P	qunzi	裙子
+P	qushi	趋势
+P	quxiao	取消
+P	raner	然而
+P	ranqifei	燃气费
+P	ranshao	燃烧
+P	raoluan	扰乱
+P	reai	热爱
+P	remen	热门
+P	renao	热闹
+P	rencai	人才
+P	rengong	人工
+P	rengongzhineng	人工智能
+P	rengran	仍然
+P	renhe	任何
+P	renlei	人类
+P	renmin	人民
+P	renming	人名
+P	renshi	认识
+P	renshu	人数
+P	renwei	认为
+P	renwu	任务 人物
+P	renyuan	人员
+P	renzhen	认真
+P	renzheng	认证
+P	reqing	热情
+P	reshuiqi	热水器
+P	resou	热搜
+P	rexiao	热销
+P	rexin	热心
+P	riben	日本
+P	richang	日常
+P	richeng	日程
+P	richu	日出
+P	rili	日历
+P	riluo	日落
+P	riqi	日期
+P	rizhi	日志
+P	rizi	日子
+P	ronghe	融合
+P	rongliang	容量
+P	rongna	容纳
+P	rongqi	容器
+P	rongyao	荣耀
+P	rongyi	容易
+P	rongyu	荣誉
+P	rongyugan	荣誉感
+P	rongzi	融资
+P	ruanjian	软件
+P	ruanruo	软弱
+P	ruguo	如果
+P	ruhe	如何
+P	rujin	如今
+P	rukou	入口
+P	ruoxiao	弱小
+P	ruzhi	入职
+P	sanbu	散步
+P	sange	三个
+P	sangjia	丧假
+P	sanwen	散文
+P	sanya	三亚
+P	sanyue	三月
+P	saoma	扫码
+P	senlin	森林
+P	shafa	沙发
+P	shaitu	晒图
+P	shamo	沙漠
+P	shanchu	删除
+P	shandian	闪电
+P	shanding	山顶
+P	shangban	上班
+P	shangbiao	商标
+P	shangchang	商场
+P	shangchuan	上传
+P	shangdian	商店
+P	shangge	上个
+P	shanggeyue	上个月
+P	shanghai	上海 伤害
+P	shangjia	上架
+P	shangke	上课
+P	shangliang	商量
+P	shangpin	商品
+P	shangren	商人
+P	shangsheng	上升
+P	shangshi	上市
+P	shangwu	上午 商务
+P	shangxian	上线
+P	shangxin	伤心
+P	shangye	商业
+P	shangyue	上月
+P	shanliang	善良
+P	shanlu	山路
+P	shanshang	山上
+P	shanshui	山水
+P	shanzai	善哉
+P	shaodeng	稍等
+P	shaokao	烧烤
+P	shaoniangong	少年宫
+P	shaoshu	少数
+P	shaowei	稍微
+P	shaoxu	少许
+P	shatan	沙滩
+P	shayu	鲨鱼
+P	shebao	社保
+P	shebei	设备
+P	shehui	社会
+P	sheji	设计
+P	shejishi	设计师
+P	shejiyuan	设计院
+P	shenfen	身份
+P	shenfenzheng	身份证
+P	shengao	身高
+P	shengbing	生病
+P	shengchan	生产
+P	shengcun	生存
+P	shengdianmoshi	省电模式
+P	shenghuo	生活
+P	shengji	升级
+P	shengli	胜利
+P	shengming	生命
+P	shengqi	生气
+P	shengrikuaile	生日快乐
+P	shengtai	生态
+P	shengwu	生物
+P	shengyin	声音
+P	shengyu	剩余
+P	shengzhi	升职
+P	shenhe	审核
+P	shenji	审计
+P	shenme	什么
+P	shenmele	什么了
+P	shenmeren	什么人
+P	shenmeshihou	什么时候
+P	shenpi	审批
+P	shenti	身体
+P	shentijiankang	身体健康
+P	shenzhen	深圳
+P	sheying	摄影
+P	shezhi	设置
+P	shibai	失败
+P	shibushi	是不是
+P	shichang	市场
+P	shidai	时代
+P	shidian	试点
+P	shieryue	十二月
+P	shifenzhong	十分钟
+P	shifou	是否
+P	shige	诗歌
+P	shihou	时候
+P	shiji	实际
+P	shijia	事假
+P	shijian	时间
+P	shijie	世界
+P	shijue	视觉
+P	shili	实力
+P	shimian	失眠
+P	shiming	使命
+P	shiminggan	使命感
+P	shipin	视频
+P	shipintonghua	视频通话
+P	shiqu	市区
+P	shitang	食堂
+P	shiwang	失望
+P	shiwu	食物
+P	shixi	实习
+P	shixian	实现
+P	shiyan	实验
+P	shiyanshi	实验室
+P	shiyiyue	十一月
+P	shiyong	使用
+P	shiyongqi	试用期
+P	shiyue	十月
+P	shizai	实在
+P	shizhong	始终
+P	shizhongxin	市中心
+P	shizi	狮子
+P	shoubi	手臂
+P	shoubiao	手表
+P	shoucang	收藏
+P	shouchuang	首创
+P	shoudaole	收到了
+P	shoudiantong	手电筒
+P	shoudong	手动
+P	shouduan	手段
+P	shouer	首尔
+P	shouhou	售后
+P	shouhuo	收货 收获
+P	shouji	手机
+P	shoukuan	收款
+P	shouru	收入
+P	shoushu	手术
+P	shousi	寿司
+P	shouxian	首先
+P	shouxu	手续
+P	shouye	首页
+P	shouyi	收益
+P	shouzhi	手指
+P	shuaige	帅哥
+P	shuaiqi	帅气
+P	shuaka	刷卡
+P	shuangxiu	双休
+P	shuben	书本
+P	shubiao	鼠标
+P	shucai	蔬菜
+P	shudian	书店
+P	shufa	书法
+P	shufang	书房
+P	shufu	舒服
+P	shuidian	水电
+P	shuifei	水费
+P	shuiguo	水果
+P	shuiguodian	水果店
+P	shuijiao	睡觉
+P	shuiwu	税务
+P	shuiwuju	税务局
+P	shuju	数据
+P	shujuku	数据库
+P	shuliang	数量
+P	shuming	书名
+P	shumu	树木
+P	shunfeng	顺风
+P	shunfengche	顺风车
+P	shunli	顺利
+P	shunxu	顺序
+P	shuofa	说法
+P	shuohua	说话
+P	shuoming	说明
+P	shuru	输入
+P	shurufa	输入法
+P	shushi	舒适
+P	shushu	叔叔
+P	shuxue	数学
+P	shuye	输液
+P	sihao	丝毫
+P	siji	司机
+P	sikao	思考
+P	sirendingzhi	私人定制
+P	siwei	思维
+P	sixiang	思想
+P	siyue	四月
+P	sousuo	搜索
+P	suanfa	算法
+P	suanla	酸辣
+P	suibian	随便
+P	suidao	隧道
+P	suiran	虽然
+P	suishi	随时
+P	suizhe	随着
+P	sunhai	损害
+P	sunshi	损失
+P	suoduan	缩短
+P	suoxiao	缩小
+P	suoyi	所以
+P	suoyou	所有
+P	suoyouren	所有人
+P	sushe	宿舍
+P	susong	诉讼
+P	suzhou	苏州
+P	taibang	太棒
+P	taibangle	太棒了
+P	taibei	台北
+P	taidu	态度
+P	taifeng	台风
+P	taiguile	太贵了
+P	taiguo	泰国
+P	taiguofen	太过分
+P	taihao	太好
+P	taihaole	太好了
+P	taikong	太空
+P	taikule	太酷了
+P	taimeile	太美了
+P	taiyang	太阳
+P	tamen	他们 她们 它们
+P	tanpan	谈判
+P	tansuo	探索
+P	taobao	淘宝
+P	taohua	桃花
+P	taolun	讨论
+P	taoyan	讨厌
+P	tebie	特别
+P	tebiehao	特别好
+P	tebiexihuan	特别喜欢
+P	tedian	特点
+P	tese	特色
+P	teshu	特殊
+P	tezheng	特征
+P	tiane	天鹅
+P	tianfu	天赋
+P	tianjia	添加
+P	tianjin	天津
+P	tiankong	天空
+P	tianqi	天气
+P	tiantian	天天
+P	tiantiankaixin	天天开心
+P	tianwei	甜味
+P	tianzhen	天真
+P	tiaoji	调剂
+P	tiaojian	条件
+P	tiaojie	调解
+P	tiaoshi	调试
+P	tiaowu	跳舞
+P	tiaoxin	调薪
+P	tiaoxiu	调休
+P	tiaozhan	挑战
+P	tiaozheng	调整
+P	ticheng	提成
+P	tietie	贴贴
+P	tigao	提高
+P	tigong	提供
+P	tihuan	替换
+P	tihui	体会
+P	tijian	体检
+P	tijiao	提交
+P	tingche	停车
+P	tingchechang	停车场
+P	tingchefei	停车费
+P	tingdaole	听到了
+P	tinghaode	挺好的
+P	tingke	听课
+P	tingli	听力
+P	tingnide	听你的
+P	tingwanle	听完了
+P	tingyinyue	听音乐
+P	tingzhi	停止
+P	tiqian	提前
+P	tixian	提现
+P	tixin	贴心
+P	tixing	提醒
+P	tiyan	体验
+P	tiyu	体育
+P	tiyuguan	体育馆
+P	tiyuju	体育局
+P	tongbao	同胞
+P	tongchang	通常
+P	tongguo	通过
+P	tongji	统计
+P	tongku	痛苦
+P	tongling	通灵
+P	tongshi	同事 同时
+P	tongxin	通信
+P	tongxue	同学
+P	tongxuemen	同学们
+P	tongxunshe	通讯社
+P	tongyi	同意 统一
+P	tongzhi	通知
+P	toufa	头发
+P	touming	透明
+P	touru	投入
+P	toutong	头痛
+P	touzi	投资
+P	tuandui	团队
+P	tuangou	团购
+P	tuanjie	团结
+P	tuichi	推迟
+P	tuichu	推出
+P	tuiguang	推广
+P	tuihuo	退货
+P	tuijian	推荐
+P	tuikuan	退款
+P	tuili	推理
+P	tuixiu	退休
+P	tujing	途径
+P	tuozhan	拓展
+P	tupian	图片
+P	tupo	突破
+P	turan	突然
+P	tushu	图书
+P	tushuguan	图书馆
+P	tuxiang	图像
+P	tuzi	兔子
+P	waibiao	外表
+P	waibu	外部
+P	waichu	外出
+P	waigong	外公
+P	waiguo	外国
+P	waijiao	外交
+P	waimai	外卖
+P	waimian	外面
+P	waipo	外婆
+P	waitao	外套
+P	waixing	外形
+P	wanan	晚安
+P	wancan	晚餐
+P	wancheng	完成
+P	wanchengle	完成了
+P	wanfan	晚饭
+P	wangfan	往返
+P	wangfei	网费
+P	wanghong	网红
+P	wangji	忘记
+P	wangjile	忘记了
+P	wangluo	网络
+P	wangqiu	网球
+P	wangshang	网上
+P	wangsu	网速
+P	wangwang	往往
+P	wangyueche	网约车
+P	wangzhan	网站
+P	wanmei	完美
+P	wanquan	完全
+P	wanshan	完善
+P	wanshang	晚上
+P	wanshanghao	晚上好
+P	wanshiruyi	万事如意
+P	wanshua	玩耍
+P	wanxia	晚霞
+P	wanxiao	玩笑
+P	wanyong	万用
+P	wanyouxi	玩游戏
+P	wazi	袜子
+P	weidao	味道
+P	weihai	危害
+P	weihu	维护
+P	weilai	未来
+P	weirao	围绕
+P	weisheng	卫生
+P	weishengjian	卫生间
+P	weishengju	卫生局
+P	weishenme	为什么
+P	weitiao	微调
+P	weituo	委托
+P	weixian	危险
+P	weixie	威胁
+P	weixin	微信
+P	weixing	卫星
+P	weixiu	维修
+P	weizao	伪造
+P	weizhi	位置
+P	wendang	文档
+P	wending	稳定
+P	wendu	温度
+P	wenhua	文化
+P	wenhuaguan	文化馆
+P	wenhuaju	文化局
+P	wenjian	文件
+P	wenming	文明
+P	wenquan	温泉
+P	wenrou	温柔
+P	wenti	问题
+P	wenxin	温馨
+P	wenxue	文学
+P	wenzhang	文章
+P	wenzi	蚊子 文字
+P	woaini	我爱你
+P	wobuzhidao	我不知道
+P	wojuede	我觉得
+P	wokan	我看
+P	wolai	我来
+P	women	我们
+P	woqu	我去
+P	woshi	我是 卧室
+P	woshuo	我说
+P	wotingshuo	我听说
+P	woxiang	我想
+P	woxihuan	我喜欢
+P	woyao	我要
+P	woyeshi	我也是
+P	wozhidao	我知道
+P	wuan	午安
+P	wubian	无边
+P	wucan	午餐
+P	wufa	无法
+P	wufan	午饭
+P	wufenzhong	五分钟
+P	wugui	乌龟
+P	wuhan	武汉
+P	wuli	物理
+P	wuliao	无聊
+P	wuliu	物流
+P	wulun	无论
+P	wumai	雾霾
+P	wunai	无奈
+P	wuran	污染
+P	wurenji	无人机
+P	wushi	务实
+P	wuxian	无线 无限
+P	wuya	乌鸦
+P	wuye	物业
+P	wuyefei	物业费
+P	wuyi	无意
+P	wuyue	五月
+P	wuzhi	物质
+P	xiaban	下班
+P	xiacizailai	下次再来
+P	xiage	下个
+P	xiageyue	下个月
+P	xiajia	下架
+P	xiajiang	下降
+P	xiake	下课
+P	xiamen	厦门
+P	xian	西安
+P	xiangbuxiang	想不想
+P	xiangdang	相当
+P	xiangdaole	想到了
+P	xiangdui	相对
+P	xiangfan	相反
+P	xiangfu	相符
+P	xianggang	香港
+P	xiangguan	相关
+P	xianghu	相互
+P	xiangji	相机
+P	xiangjiao	香蕉
+P	xianglian	项链
+P	xiangmu	项目
+P	xiangni	想你
+P	xiangqin	相亲
+P	xiangqing	详情
+P	xiangrikui	向日葵
+P	xiangsi	相似
+P	xiangtong	相同
+P	xiangxi	详细
+P	xiangxia	乡下
+P	xiangxiang	想象
+P	xiangxin	相信
+P	xiangyao	想要
+P	xiangzheng	象征
+P	xianjin	现金 先进
+P	xianka	显卡
+P	xianliang	限量
+P	xianliangban	限量版
+P	xiansheng	先生
+P	xianshi	显示
+P	xianxiang	现象
+P	xianzai	现在
+P	xianzhi	限制
+P	xianzhuang	现状
+P	xiaodi	小弟
+P	xiaofei	消费
+P	xiaogou	小狗
+P	xiaoguo	效果
+P	xiaohaizi	小孩子
+P	xiaohuoban	小伙伴
+P	xiaojie	小姐
+P	xiaolv	效率
+P	xiaomao	小猫
+P	xiaomei	小妹
+P	xiaomen	校门
+P	xiaomi	小米
+P	xiaomie	消灭
+P	xiaoqu	小区
+P	xiaoshi	小时 消失
+P	xiaoshou	销售
+P	xiaoshuo	小说
+P	xiaotui	小腿
+P	xiaoxi	消息 小溪
+P	xiaoxin	小心
+P	xiaoxinlu	小心路
+P	xiaoxue	小学
+P	xiawu	下午
+P	xiawuhao	下午好
+P	xiaxue	下雪
+P	xiayu	下雨
+P	xiayue	下月
+P	xiazai	下载
+P	xibei	西北
+P	xietiao	协调
+P	xietong	协同
+P	xiewanle	写完了
+P	xiexie	谢谢
+P	xiexieni	谢谢你
+P	xieyi	协议
+P	xiezai	卸载
+P	xiezhu	协助
+P	xiezi	鞋子
+P	xiezuo	写作
+P	xifashui	洗发水
+P	xigua	西瓜
+P	xiguan	习惯
+P	xihuan	喜欢
+P	xijie	细节
+P	xilie	系列
+P	xinan	西南
+P	xinde	心得
+P	xingdong	行动
+P	xingfu	幸福
+P	xingfugan	幸福感
+P	xingge	性格
+P	xingkong	星空
+P	xingli	行李
+P	xinglixiang	行李箱
+P	xingming	姓名
+P	xingneng	性能
+P	xingqi	星期
+P	xingqier	星期二
+P	xingqiliu	星期六
+P	xingqiri	星期日
+P	xingqisan	星期三
+P	xingqisi	星期四
+P	xingqitian	星期天
+P	xingqiwu	星期五
+P	xingqiyi	星期一
+P	xingqu	兴趣
+P	xingshi	形式 形势
+P	xingshizheng	行驶证
+P	xingwei	行为
+P	xingxing	星星
+P	xingzhi	性质
+P	xinhao	信号
+P	xinjiapo	新加坡
+P	xinku	辛苦
+P	xinkudajia	辛苦大家
+P	xinkule	辛苦了
+P	xinli	心理
+P	xinling	心灵
+P	xinnengyuan	新能源汽车
+P	xinniankuaile	新年快乐
+P	xinpin	新品
+P	xinren	信任
+P	xinshang	欣赏
+P	xinwen	新闻
+P	xinxi	信息
+P	xinxian	新鲜
+P	xinxiangan	新鲜感
+P	xinxiangshicheng	心想事成
+P	xinxin	信心
+P	xinyong	信用
+P	xinyongka	信用卡
+P	xinzang	心脏
+P	xiongdi	兄弟
+P	xiongmao	熊猫
+P	xiongmeng	凶猛
+P	xique	喜鹊
+P	xitong	系统
+P	xiufu	修复
+P	xiugai	修改
+P	xiuxi	休息
+P	xiuxishi	休息室
+P	xiwan	洗碗
+P	xiwang	希望
+P	xixin	细心
+P	xiyang	夕阳
+P	xiyiji	洗衣机
+P	xiyin	吸引
+P	xuanbu	宣布
+P	xuanchuan	宣传
+P	xuanze	选择
+P	xuehua	雪花
+P	xueke	学科
+P	xueruo	削弱
+P	xuesheng	学生
+P	xueshu	学术
+P	xueweizheng	学位证
+P	xuexi	学习
+P	xuexiao	学校
+P	xueyuan	学院
+P	xunhuan	循环
+P	xunhuanliyong	循环利用
+P	xunixianshi	虚拟现实
+P	xunlian	训练
+P	xunzhao	寻找
+P	xuqiu	需求
+P	xuyan	序言
+P	xuyao	需要
+P	yachi	牙齿
+P	yagao	牙膏
+P	yali	压力
+P	yanchang	延长
+P	yanchu	演出
+P	yanfa	研发
+P	yangcheng	养成
+P	yange	严格
+P	yanggou	养狗
+P	yangguang	阳光
+P	yanglao	养老
+P	yangmao	养猫
+P	yangrou	羊肉
+P	yangtai	阳台
+P	yangzi	样子
+P	yanhai	沿海
+P	yanhua	烟花
+P	yanjiang	演讲
+P	yanjing	眼镜 眼睛
+P	yanjiu	研究
+P	yanjiusuo	研究所
+P	yanqian	眼前
+P	yanshu	严肃
+P	yansu	严肃
+P	yanxu	延续
+P	yanyi	演绎
+P	yanzheng	验证
+P	yanzhong	严重
+P	yanzi	燕子
+P	yaobu	腰部
+P	yaodian	药店
+P	yaoqiu	要求
+P	yaoshi	钥匙 要是
+P	yashua	牙刷
+P	yatong	牙痛
+P	yejing	夜景
+P	yema	页码
+P	yewu	业务
+P	yexiao	夜宵
+P	yexu	也许
+P	yeye	爷爷
+P	yibai	一百
+P	yiban	一般
+P	yibao	医保
+P	yibian	一边
+P	yidian	一点
+P	yidiandou	一点都
+P	yidianer	一点儿
+P	yiding	一定
+P	yidingyao	一定要
+P	yidongduan	移动端
+P	yidu	一度
+P	yifang	一方
+P	yifangmian	一方面
+P	yifenzhong	一分钟
+P	yifu	衣服
+P	yifukuan	已付款
+P	yigao	译稿
+P	yige	一个
+P	yigeyue	一个月
+P	yihou	以后
+P	yihuierjian	一会儿见
+P	yiji	以及
+P	yijian	意见
+P	yijing	已经
+P	yilai	以来
+P	yili	毅力
+P	yilun	议论
+P	yilupingan	一路平安
+P	yilushunfeng	一路顺风
+P	yinci	因此
+P	yindao	引导
+P	yindunixiya	印度尼西亚
+P	yinggai	应该
+P	yinggaishi	应该是
+P	yingguo	英国
+P	yinghua	樱花
+P	yingjian	硬件
+P	yingli	盈利
+P	yingpan	硬盘
+P	yingtao	樱桃
+P	yingwen	英文
+P	yingxiang	影响
+P	yingxiong	英雄
+P	yingye	营业
+P	yingyezhizhao	营业执照
+P	yingyong	应用
+P	yinhang	银行
+P	yinhangka	银行卡
+P	yinhe	银河
+P	yinian	一年
+P	yinliang	音量
+P	yinqi	引起
+P	yinshua	印刷
+P	yinsu	因素
+P	yintian	阴天
+P	yinwei	因为
+P	yinxiang	音响 印象
+P	yinyue	音乐
+P	yinyuehui	音乐会
+P	yinyueting	音乐厅
+P	yiqi	一起
+P	yiqian	以前 一千
+P	yiqianshou	已签收
+P	yiqie	一切
+P	yiqieanhao	一切安好
+P	yiqieshunli	一切顺利
+P	yiqiezhengchang	一切正常
+P	yisheng	医生
+P	yishi	意识
+P	yishu	艺术
+P	yishui	饮水
+P	yisi	意思
+P	yiti	一体
+P	yitian	一天
+P	yitu	意图
+P	yituhutu	一塌糊涂
+P	yiwai	意外
+P	yiwan	一万
+P	yiwei	以为
+P	yixia	一下
+P	yixiaoshi	一小时
+P	yixie	一些
+P	yiye	一夜
+P	yiyi	意义
+P	yiyuan	医院
+P	yiyue	一月
+P	yizhan	驿站
+P	yizhi	一直
+P	yizi	椅子
+P	yongbao	拥抱
+P	yongchu	用处
+P	yonggan	勇敢
+P	yonghu	用户
+P	yongqi	勇气
+P	yongyuan	永远
+P	youda	由大
+P	youde	有的
+P	youdian	有点 优点
+P	youeryuan	幼儿园
+P	youhao	友好
+P	youhua	优化
+P	youhui	优惠
+P	youhuiquan	优惠券
+P	youhuo	诱惑
+P	youjian	邮件
+P	youjiu	悠久
+P	youleyuan	游乐园
+P	youliang	优良
+P	youmei	优美
+P	youmeiyou	有没有
+P	youqu	有趣
+P	youshan	友善
+P	youshi	有时 优势
+P	youshihou	有时候
+P	youxi	游戏
+P	youxiu	优秀
+P	youyisi	有意思
+P	youyong	游泳
+P	youyongchi	游泳池
+P	youyu	由于
+P	youzheng	邮政
+P	youzhi	优质
+P	yuancai	原材
+P	yuandan	元旦
+P	yuangong	员工
+P	yuanlai	原来
+P	yuanli	原理
+P	yuanxing	原型
+P	yuanyi	愿意
+P	yuanyin	原因
+P	yuanze	原则
+P	yubei	预备
+P	yuce	预测
+P	yudao	遇到
+P	yudaole	遇到了
+P	yudian	雨点
+P	yuding	预订
+P	yuedu	阅读
+P	yuefen	月份
+P	yuelaiyue	越来越
+P	yueliang	月亮
+P	yuenan	越南
+P	yuenanyu	越南语
+P	yueqiu	月球
+P	yuexin	月薪
+P	yufa	语法
+P	yufang	预防
+P	yuguang	余光
+P	yujia	瑜伽 愈加
+P	yujing	预警
+P	yukuai	愉快
+P	yule	娱乐
+P	yuliao	预料
+P	yumaoqiu	羽毛球
+P	yundong	运动
+P	yundonghui	运动会
+P	yunfei	运费
+P	yunjisuan	云计算
+P	yunwei	运维
+P	yunxing	运行
+P	yunxu	允许
+P	yunying	运营
+P	yunyong	运用
+P	yusan	雨伞
+P	yushi	于是 浴室
+P	yushou	预售
+P	yusuan	预算
+P	yuxi	预习
+P	yuxia	鱼虾
+P	yuyan	语言
+P	yuyin	语音
+P	yuyinliaotian	语音聊天
+P	yuzhou	宇宙
+P	zaijian	再见
+P	zaishou	在售
+P	zancheng	赞成
+P	zanshi	暂时
+P	zanting	暂停
+P	zaoan	早安
+P	zaocan	早餐
+P	zaochen	早晨
+P	zaocheng	造成
+P	zaodianlai	早点来
+P	zaodianshui	早点睡
+P	zaodianxiuxi	早点休息
+P	zaofan	早饭
+P	zaoqi	早期
+P	zaoshang	早上
+P	zaoshanghao	早上好
+P	zazhi	杂志
+P	zengduo	增多
+P	zengjia	增加
+P	zengqiang	增强
+P	zengzhang	增长
+P	zenme	怎么
+P	zenmeban	怎么办
+P	zenmele	怎么了
+P	zenmeyang	怎么样
+P	zeren	责任
+P	zhaiyao	摘要
+P	zhangdale	长大了
+P	zhangfu	丈夫
+P	zhanghao	账号
+P	zhanglang	蟑螂
+P	zhangwo	掌握
+P	zhankai	展开
+P	zhanlan	展览
+P	zhanlue	战略
+P	zhanshi	展示
+P	zhantie	粘贴
+P	zhanyou	占有
+P	zhaodao	找到
+P	zhaodaole	找到了
+P	zhaogu	照顾
+P	zhaokai	召开
+P	zhaopian	照片
+P	zhaopin	招聘
+P	zheer	这儿
+P	zhege	这个
+P	zhegezhou	这个周
+P	zheli	这里
+P	zheme	这么
+P	zhemeban	这么办
+P	zhemeduo	这么多
+P	zhemehao	这么好
+P	zhemekuai	这么快
+P	zhenbang	真棒
+P	zhencheng	真诚
+P	zhende	真的
+P	zhendema	真的吗
+P	zhendong	振动
+P	zhendui	针对
+P	zhengchang	正常
+P	zhengfu	政府
+P	zhengge	整个
+P	zhengjie	整齐
+P	zhengli	整理
+P	zhengming	证明
+P	zhengpin	正品
+P	zhengque	正确
+P	zhengshi	正式
+P	zhengti	整体
+P	zhengui	珍贵
+P	zhengwen	正文
+P	zhengzai	正在
+P	zhengzaikan	正在看
+P	zhengzaixie	正在写
+P	zhengzaizuo	正在做
+P	zhengzhi	政治
+P	zhenhaokan	真好看
+P	zhenhaoting	真好听
+P	zhenlihai	真厉害
+P	zhenshi	真实 真是
+P	zhensuo	诊所
+P	zhentou	枕头
+P	zhenxi	珍惜
+P	zhenxiang	真相
+P	zheshishenme	这是什么
+P	zhexie	这些
+P	zheyang	这样
+P	zhibo	直播
+P	zhibodaihuo	直播带货
+P	zhichi	支持
+P	zhida	直达
+P	zhidao	知道 指导
+P	zhiding	制定
+P	zhifu	支付
+P	zhifubao	支付宝
+P	zhifuchenggong	支付成功
+P	zhihui	智慧
+P	zhijiao	指教
+P	zhijie	直接
+P	zhili	治理
+P	zhiliang	质量
+P	zhineng	智能
+P	zhishi	知识 指示
+P	zhiwu	植物
+P	zhiwuyuan	植物园
+P	zhixu	秩序
+P	zhiyao	只要
+P	zhiye	职业
+P	zhiyou	只有
+P	zhiyuan	志愿
+P	zhizao	制造
+P	zhizhu	蜘蛛
+P	zhizuo	制作
+P	zhongbu	中部
+P	zhongcai	仲裁
+P	zhongcao	种草
+P	zhongdian	重点
+P	zhongduan	终端
+P	zhongguo	中国
+P	zhonghua	种花
+P	zhongjian	中间
+P	zhonglei	种类
+P	zhongping	中评
+P	zhongqiujie	中秋节
+P	zhongshi	重视
+P	zhongwen	中文
+P	zhongwu	中午
+P	zhongwuhao	中午好
+P	zhongxin	中心
+P	zhongxue	中学
+P	zhongyao	重要
+P	zhongyu	终于
+P	zhouer	周二
+P	zhouliu	周六
+P	zhoumo	周末
+P	zhouqi	周期
+P	zhouri	周日
+P	zhousan	周三
+P	zhousi	周四
+P	zhouwei	周围
+P	zhouwu	周五
+P	zhouyi	周一
+P	zhuanfa	转发
+P	zhuangbei	装备
+P	zhuangkuang	状况
+P	zhuangshi	装饰
+P	zhuangtai	状态
+P	zhuanji	转机
+P	zhuanli	专利
+P	zhuanye	专业
+P	zhuanyong	专用
+P	zhuanzhang	转账
+P	zhuanzheng	转正
+P	zhuanzhu	专注
+P	zhuban	主办
+P	zhubo	主播
+P	zhuce	注册
+P	zhudong	主动
+P	zhufu	祝福
+P	zhuguan	主管
+P	zhuimeng	追梦
+P	zhuiping	追评
+P	zhuiqiu	追求
+P	zhujiao	主角
+P	zhuli	主力
+P	zhunbei	准备
+P	zhuninkuaile	祝您快乐
+P	zhunque	准确
+P	zhuozi	桌子
+P	zhuren	主人
+P	zhurou	猪肉
+P	zhushi	注释
+P	zhusu	住宿
+P	zhuyao	主要
+P	zhuyi	注意
+P	zhuyianquan	注意安全
+P	zhuyishenti	注意身体
+P	zhuyuan	住院
+P	zichan	资产
+P	zidian	字典
+P	zidong	自动
+P	zidonghua	自动化
+P	zige	资格
+P	zihao	自豪
+P	ziji	自己
+P	zijin	资金
+P	ziliao	资料
+P	ziran	自然
+P	ziti	自提
+P	zixin	自信
+P	zixingche	自行车
+P	ziyou	自由
+P	ziyuan	资源
+P	zongcai	总裁
+P	zonghe	综合
+P	zongjian	总监
+P	zongjie	总结
+P	zongjingli	总经理
+P	zongshi	总是
+P	zongti	总体
+P	zongtong	总统
+P	zuhe	组合
+P	zuiba	嘴巴
+P	zuihao	最好
+P	zuihou	最后
+P	zuijia	最佳
+P	zuijin	最近
+P	zuijinhaoma	最近好吗
+P	zuixihuan	最喜欢
+P	zujie	租借
+P	zulin	租赁
+P	zunshou	遵守
+P	zunzhong	尊重
+P	zuobiao	坐标
+P	zuofa	做法
+P	zuofan	做饭
+P	zuomeng	做梦
+P	zuopin	作品
+P	zuotian	昨天
+P	zuowanle	做完了
+P	zuowei	作为
+P	zuoye	作业
+P	zuoyong	作用
+P	zuozhe	作者
+P	zuqiu	足球
+P	zuqiuchang	足球场
+P	zuzhang	组长
+P	zuzhi	组织

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Rounded keyboard card -->
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M30,42 h48 a6,6 0 0 1 6,6 v22 a6,6 0 0 1 -6,6 h-48 a6,6 0 0 1 -6,-6 v-22 a6,6 0 0 1 6,-6 z" />
+    <!-- Top key dots -->
+    <path
+        android:fillColor="#1E293B"
+        android:pathData="M32,50 h7 v6 h-7 z M42,50 h7 v6 h-7 z M52,50 h7 v6 h-7 z M62,50 h7 v6 h-7 z M72,50 h6 v6 h-6 z" />
+    <!-- Bottom spacebar -->
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M38,62 h32 a2.5,2.5 0 0 1 0,5 h-32 a2.5,2.5 0 0 1 0,-5 z" />
+    <!-- AI Sparkle star -->
+    <path
+        android:fillColor="#FACC15"
+        android:pathData="M78,24 L80.8,31.2 L88,34 L80.8,36.8 L78,44 L75.2,36.8 L68,34 L75.2,31.2 Z" />
+    <!-- Small secondary sparkle -->
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M32,27 L33.6,31.4 L38,33 L33.6,34.6 L32,39 L30.4,34.6 L26,33 L30.4,31.4 Z" />
+</vector>

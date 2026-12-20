@@ -1,0 +1,30 @@
+# Gradle & Kotlin build caches
+.gradle/
+.kotlin/
+build/
+app/build/
+captures/
+.cxx/
+.externalNativeBuild/
+
+# Local environment & IDE files
+local.properties
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Compiled packages & signing keys
+*.apk
+*.ap_
+*.aab
+*.dex
+*.jks
+*.keystore
+
+# Private notes, screenshots, agent & graphify artifacts
+HA/
+graphify-out/
+.graphifyignore
+.agents/
+AGENTS.md
