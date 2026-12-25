@@ -1,13 +1,6 @@
 package com.kbtr.aikeyboard.ai
 
 import android.content.Context
-import android.graphics.Bitmap
-import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions
-import com.kbtr.aikeyboard.context.ChatScreenExtractor
-import com.kbtr.aikeyboard.context.RawScreenNode
-import com.kbtr.aikeyboard.context.ScreenChatMessage
 import com.kbtr.aikeyboard.data.KbtrSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -19,7 +12,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -27,8 +19,6 @@ import org.nehuatl.llamacpp.LlamaAndroid
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicLong
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 enum class ModelLoadState {
     UNLOADED,
@@ -84,7 +74,11 @@ class StreamingTokenThrottle(
         }
     }
 
-    fun onToken(token: String, nowMs: Long = clockMs()): String? {
+    fun onToken(
+        token: String,
+        nowMs: Long = clockMs(),
+        targetLanguageCode: String = "",
+    ): String? {
         if (token.isEmpty()) return null
         synchronized(lock) {
             rawBuffer.append(token)
@@ -95,6 +89,7 @@ class StreamingTokenThrottle(
             val cleaned = PromptBuilder.cleanLlmOutput(
                 raw = rawBuffer.toString(),
                 stripWrappingQuotes = true,
+                targetLanguageCode = targetLanguageCode,
             )
             if (cleaned.isEmpty() || cleaned == lastEmittedText) {
                 return null
@@ -108,7 +103,7 @@ class StreamingTokenThrottle(
 
 /**
  * Thread-safe singleton wrapper around org.nehuatl.llamacpp.LlamaAndroid (v0.4.0) for true on-device
- * GGUF inference, plus ML Kit OCR fallback for silent screen-capture reading in offline mode.
+ * GGUF inference.
  */
 class OfflineLlamaEngine private constructor(context: Context) {
 
@@ -127,6 +122,9 @@ class OfflineLlamaEngine private constructor(context: Context) {
 
     @Volatile
     private var activePartialListener: ((String) -> Unit)? = null
+
+    @Volatile
+    private var activeTargetLanguageCode: String = ""
 
     private var loadedModelKey: String = ""
     private var lastLoadedSessionKey: String = ""
@@ -265,8 +263,10 @@ class OfflineLlamaEngine private constructor(context: Context) {
         settings: KbtrSettings,
         prompt: PromptPair,
         temperature: Double = 0.35,
-        maxTokens: Int = 320,
+        maxTokens: Int = 512,
         stopOnDoubleNewline: Boolean = false,
+        sampling: OfflineSamplingConfig? = null,
+        targetLanguageCode: String = "",
         onPartialText: ((String) -> Unit)? = null,
     ): Result<AiResponse> = withContext(Dispatchers.IO) {
         mutex.withLock {
@@ -299,14 +299,20 @@ class OfflineLlamaEngine private constructor(context: Context) {
                 }
                 streamingThrottle.reset()
                 activePartialListener = onPartialText
+                activeTargetLanguageCode = targetLanguageCode
                 activeCompletionId = id
 
+                val effectiveTemp = sampling?.temperature ?: temperature
                 val completionParams = buildCompletionParams(
                     formattedPrompt = formattedPrompt,
-                    temperature = temperature,
+                    temperature = effectiveTemp,
                     maxTokens = maxTokens,
                     threads = settings.offlineThreads,
                     stopOnDoubleNewline = stopOnDoubleNewline,
+                    topK = sampling?.topK,
+                    topP = sampling?.topP,
+                    minP = sampling?.minP,
+                    repeatPenalty = sampling?.repeatPenalty,
                 )
 
                 val resultMap = try {
@@ -314,6 +320,7 @@ class OfflineLlamaEngine private constructor(context: Context) {
                 } finally {
                     activeCompletionId = null
                     activePartialListener = null
+                    activeTargetLanguageCode = ""
                     streamingThrottle.reset()
                 }
 
@@ -349,7 +356,7 @@ class OfflineLlamaEngine private constructor(context: Context) {
             tokenBuffer.append(token)
         }
         val listener = activePartialListener ?: return
-        val partial = streamingThrottle.onToken(token) ?: return
+        val partial = streamingThrottle.onToken(token, targetLanguageCode = activeTargetLanguageCode) ?: return
         runCatching { listener(partial) }
     }
 
@@ -438,49 +445,6 @@ class OfflineLlamaEngine private constructor(context: Context) {
         return File(appContext.cacheDir, "kv_session_$keyHash.bin")
     }
 
-    suspend fun recognizeScreenChatFromBitmap(bitmap: Bitmap): Result<List<ScreenChatMessage>> {
-        return runCatching {
-            val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-            val image = InputImage.fromBitmap(bitmap, 0)
-            val visionText = try {
-                suspendCancellableCoroutine { cont ->
-                    recognizer.process(image)
-                        .addOnSuccessListener { result ->
-                            if (cont.isActive) cont.resume(result)
-                        }
-                        .addOnFailureListener { exc ->
-                            if (cont.isActive) cont.resumeWithException(exc)
-                        }
-                }
-            } finally {
-                recognizer.close()
-            }
-
-            val rawNodes = visionText.textBlocks.mapNotNull { block ->
-                val box = block.boundingBox ?: return@mapNotNull null
-                val text = block.text.trim()
-                if (text.isEmpty()) return@mapNotNull null
-                RawScreenNode(
-                    text = text,
-                    left = box.left,
-                    top = box.top,
-                    right = box.right,
-                    bottom = box.bottom,
-                    isEditable = false,
-                    className = "OcrTextBlock",
-                )
-            }
-            val snap = ChatScreenExtractor.extractSnapshot(
-                packageName = "ocr",
-                nodes = rawNodes,
-                screenWidth = bitmap.width,
-                screenHeight = bitmap.height,
-                sourceMethod = "ocr",
-            )
-            snap.messages
-        }
-    }
-
     companion object {
         @Volatile
         private var instance: OfflineLlamaEngine? = null
@@ -488,6 +452,7 @@ class OfflineLlamaEngine private constructor(context: Context) {
         private val BASE_STOP_TOKENS = listOf(
             "</think>",
             "<|im_end|>",
+            "<|im_start|>",
             "<|endoftext|>",
             "<end_of_turn>",
             "<|eot_id|>",
@@ -532,6 +497,10 @@ class OfflineLlamaEngine private constructor(context: Context) {
             maxTokens: Int,
             threads: Int,
             stopOnDoubleNewline: Boolean = false,
+            topK: Int? = null,
+            topP: Double? = null,
+            minP: Double? = null,
+            repeatPenalty: Double? = null,
         ): Map<String, Any> {
             val stopList = buildList {
                 addAll(BASE_STOP_TOKENS)
@@ -553,15 +522,19 @@ class OfflineLlamaEngine private constructor(context: Context) {
                     "stop" to stopList,
                 )
             } else {
-                mapOf(
-                    "prompt" to formattedPrompt,
-                    "temperature" to temperature,
-                    "n_predict" to maxTokens,
-                    "n_threads" to threads,
-                    "n_probs" to 0,
-                    "emit_partial_completion" to true,
-                    "stop" to stopList,
-                )
+                buildMap {
+                    put("prompt", formattedPrompt)
+                    put("temperature", temperature)
+                    if (topK != null) put("top_k", topK)
+                    if (topP != null) put("top_p", topP)
+                    if (minP != null) put("min_p", minP)
+                    if (repeatPenalty != null) put("penalty_repeat", repeatPenalty)
+                    put("n_predict", maxTokens)
+                    put("n_threads", threads)
+                    put("n_probs", 0)
+                    put("emit_partial_completion", true)
+                    put("stop", stopList)
+                }
             }
         }
 

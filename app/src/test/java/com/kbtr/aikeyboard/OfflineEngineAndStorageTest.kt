@@ -5,7 +5,9 @@ import com.kbtr.aikeyboard.ai.HuggingFaceModelDownloader
 import com.kbtr.aikeyboard.ai.IdleActivityThrottle
 import com.kbtr.aikeyboard.ai.OfflineLlamaEngine
 import com.kbtr.aikeyboard.ai.OfflineModelDiscoveryPolicy
+import com.kbtr.aikeyboard.ai.OfflineModelProfile
 import com.kbtr.aikeyboard.ai.OfflineStorageKind
+import com.kbtr.aikeyboard.ai.OfflineTranslationPolicy
 import com.kbtr.aikeyboard.ai.PromptPair
 import com.kbtr.aikeyboard.ai.StoredGgufModel
 import com.kbtr.aikeyboard.ai.StreamingTokenThrottle
@@ -273,5 +275,67 @@ class OfflineEngineAndStorageTest {
         // Even if a model context is prewarmed (contextId != null), activeCompletionId == null must not cancel
         assertNull(OfflineLlamaEngine.resolveCompletionIdToCancel(null))
         assertEquals(77, OfflineLlamaEngine.resolveCompletionIdToCancel(77))
+    }
+
+    @Test
+    fun offlineTranslationPolicyFixesTruncationTinyFallbackAndProfileSelection() {
+        val longViPassage = "Buổi tối cuối đông ở Hà Nội se lạnh, tôi ghé quán nhỏ ăn đĩa bánh cuốn nóng hổi. " +
+            "Ánh đèn vàng lấp lánh trên con phố quen thuộc, khiến lòng người bỗng thấy nhẹ nhàng. " +
+            "Ngồi nhâm nhi ly trà nóng, tôi lặng nhìn dòng người vội vã đi qua trong gió rét."
+
+        // BUG-01: context auto-upsize and max_tokens >= 512 on n_ctx = 2048
+        assertEquals(2048, OfflineTranslationPolicy.computeRequiredContextSize(longViPassage, 512))
+        assertEquals(2048, OfflineTranslationPolicy.computeRequiredContextSize(longViPassage, 1024))
+        assertEquals(512, OfflineTranslationPolicy.computeRequiredContextSize("xin chào", 512))
+        assertEquals(4096, OfflineTranslationPolicy.computeRequiredContextSize("xin chào", 4096))
+
+        val maxTokLong = OfflineTranslationPolicy.computeMaxPredictTokens(longViPassage, 2048)
+        assertTrue("Expected >= 512 tokens, got $maxTokLong", maxTokLong >= 512)
+        assertTrue("Expected <= 1536 tokens, got $maxTokLong", maxTokLong <= 1536)
+        val maxTokShort = OfflineTranslationPolicy.computeMaxPredictTokens("chào", 2048)
+        assertEquals(512, maxTokShort)
+
+        // BUG-02: 0.6B detection and long-draft threshold
+        assertTrue(OfflineTranslationPolicy.isTiny06BModel("Qwen3-0.6B-Q4_K_M.gguf"))
+        assertTrue(OfflineTranslationPolicy.isTiny06BModel("qwen3_0_6b.gguf"))
+        assertFalse(OfflineTranslationPolicy.isTiny06BModel("Qwen3-1.7B-Q4_0.gguf"))
+        assertFalse(OfflineTranslationPolicy.isLongDraftForTinyModel("ok cảm ơn bạn nhiều"))
+        assertTrue(OfflineTranslationPolicy.isLongDraftForTinyModel(longViPassage))
+        assertTrue(OfflineTranslationPolicy.isLongDraftForTinyModel("dòng một\ndòng hai"))
+        assertTrue(OfflineTranslationPolicy.isLongDraftForTinyModel("今天晚上北京特别冷我想去吃热腾腾的越南卷粉和热茶"))
+
+        // Fallback & Profile switching (4B vs 1.7B)
+        val m06 = StoredGgufModel("content://saf/06", "Qwen3-0.6B-Q4_K_M.gguf", 480_000_000L, OfflineStorageKind.SAF_TREE, 1L)
+        val m17 = StoredGgufModel("content://saf/17", "Qwen3-1.7B-Q4_0.gguf", 1_050_000_000L, OfflineStorageKind.SAF_TREE, 2L)
+        val m4b = StoredGgufModel("content://saf/4b", "Qwen3-4B-Q4_0.gguf", 2_450_000_000L, OfflineStorageKind.SAF_TREE, 3L)
+        val m4bK = StoredGgufModel("content://saf/4bk", "Qwen3-4B-Q4_K_M.gguf", 2_550_000_000L, OfflineStorageKind.SAF_TREE, 4L)
+        val all = listOf(m06, m17, m4b, m4bK)
+
+        assertEquals(m4b, OfflineTranslationPolicy.selectBestLargerFallbackModel(all, m06.uriString))
+        assertEquals(m4b, OfflineTranslationPolicy.selectModelForProfile(all, OfflineModelProfile.QUALITY_CHAT))
+        assertEquals(m17, OfflineTranslationPolicy.selectModelForProfile(all, OfflineModelProfile.GAMING_LOW_RAM))
+        assertEquals(OfflineModelProfile.QUALITY_CHAT, OfflineTranslationPolicy.detectActiveProfile(m4b.name))
+        assertEquals(OfflineModelProfile.GAMING_LOW_RAM, OfflineTranslationPolicy.detectActiveProfile(m17.name))
+
+        // Constrained sampling params when target is Vietnamese
+        val viSampling = OfflineTranslationPolicy.resolveOfflineSampling("vi")
+        assertEquals(0.25, viSampling.temperature, 0.0001)
+        val viParams = OfflineLlamaEngine.buildCompletionParams(
+            formattedPrompt = "p",
+            temperature = viSampling.temperature,
+            maxTokens = 512,
+            threads = 6,
+            stopOnDoubleNewline = false,
+            topK = viSampling.topK,
+            topP = viSampling.topP,
+            minP = viSampling.minP,
+            repeatPenalty = viSampling.repeatPenalty,
+        )
+        assertEquals(16, viParams["top_k"])
+        assertEquals(0.85, viParams["top_p"])
+        assertEquals(0.12, viParams["min_p"])
+        assertEquals(1.05, viParams["penalty_repeat"])
+        @Suppress("UNCHECKED_CAST")
+        assertTrue((viParams["stop"] as List<String>).contains("<|im_start|>"))
     }
 }

@@ -1,8 +1,8 @@
 package com.kbtr.aikeyboard
 
+import com.kbtr.aikeyboard.ai.OfflineLlamaEngine
 import com.kbtr.aikeyboard.ai.PromptBuilder
-import com.kbtr.aikeyboard.context.ChatRole
-import com.kbtr.aikeyboard.context.ScreenChatMessage
+import com.kbtr.aikeyboard.ai.TranslationTone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -26,87 +26,32 @@ class PromptAndParserTest {
     }
 
     @Test
-    fun parseIncomingTranslationsWithDetectedLang() {
-        val originals = listOf(
-            ScreenChatMessage(1, ChatRole.PARTNER, "Are you free tonight?", 200),
-            ScreenChatMessage(2, ChatRole.ME, "Maybe around 8pm", 320),
-        )
-        val output = """
-            LANG: Tiếng Anh
-            [1] Tối nay bạn rảnh không?
-            [2] Có thể tầm 8 giờ tối nhé
-        """.trimIndent()
-        val (lang, items) = PromptBuilder.parseIncomingTranslations(output, originals)
-        assertEquals("Tiếng Anh", lang)
-        assertEquals(2, items.size)
-        assertEquals("Tối nay bạn rảnh không?", items[0].translated)
-        assertEquals("Có thể tầm 8 giờ tối nhé", items[1].translated)
-    }
-
-    @Test
-    fun parseSmartRepliesParsesThreeOptions() {
-        val raw = """
-            1. Sounds good, let's meet at 3 PM! ||| Nghe ổn đấy, gặp lúc 3h chiều nhé!
-            2. Sorry, I'm busy today. How about tomorrow? ||| Xin lỗi hôm nay mình bận, mai nhé?
-            3. Sure thing, I'll text you when I'm on the way. ||| Okie, lúc nào đi mình nhắn nhé.
-        """.trimIndent()
-        val replies = PromptBuilder.parseSmartReplies(raw)
-        assertEquals(3, replies.size)
-        assertEquals("Sounds good, let's meet at 3 PM!", replies[0].replyText)
-        assertEquals("Nghe ổn đấy, gặp lúc 3h chiều nhé!", replies[0].meaningInReadingLang)
-        assertTrue(replies[2].replyText.startsWith("Sure thing"))
-    }
-
-    @Test
     fun outgoingPromptIncludesNoThinkForQwen3Offline() {
         val prompt = PromptBuilder.buildOutgoingTranslatePrompt(
             draft = "ko ranh dau",
             targetLangPrompt = "English",
-            tone = com.kbtr.aikeyboard.ai.TranslationTone.NATURAL_CHAT,
-            chatContext = listOf(ScreenChatMessage(1, ChatRole.PARTNER, "Free tonight?", 100)),
+            tone = TranslationTone.NATURAL_CHAT,
             personaNote = "Close friend",
             isQwen3Offline = true,
         )
         assertTrue(prompt.userPrompt.contains("/no_think"))
-        assertTrue(prompt.userPrompt.contains("[Partner]: Free tonight?"))
         assertTrue(prompt.systemPrompt.contains("Close friend"))
+        assertFalse(prompt.userPrompt.contains("Recent chat context"))
     }
 
     @Test
-    fun smartRepliesPromptEnforcesStrictTargetLanguageBeforeSeparator() {
-        val prompt = PromptBuilder.buildSmartRepliesPrompt(
-            messages = listOf(ScreenChatMessage(1, ChatRole.PARTNER, "你好", 200)),
-            userIntent = "",
-            targetLangPrompt = "Simplified Chinese",
-            readingLangPrompt = "Vietnamese",
-            tone = com.kbtr.aikeyboard.ai.TranslationTone.NATURAL_CHAT,
-            personaNote = "",
-            isQwen3Offline = false,
-        )
-        assertTrue(prompt.systemPrompt.contains("CRITICAL LANGUAGE RULE"))
-        assertTrue(prompt.systemPrompt.contains("strictly in Simplified Chinese"))
-        assertTrue(prompt.systemPrompt.contains("<reply strictly in Simplified Chinese> |||"))
-    }
-
-    @Test
-    fun compactOfflinePromptIsShortAndLimitsContextToThreeMessages() {
-        val ctx = (1..6).map { i ->
-            ScreenChatMessage(i, if (i % 2 == 0) ChatRole.ME else ChatRole.PARTNER, "msg$i", i * 100)
-        }
+    fun compactOfflinePromptIsShortAndIncludesNoThink() {
         val prompt = PromptBuilder.buildOutgoingTranslatePrompt(
             draft = "ko ranh",
             targetLangPrompt = "Simplified Chinese",
-            tone = com.kbtr.aikeyboard.ai.TranslationTone.NATURAL_CHAT,
-            chatContext = ctx,
+            tone = TranslationTone.NATURAL_CHAT,
             personaNote = "",
             isQwen3Offline = true,
             isCompactOffline = true,
         )
         assertTrue(prompt.systemPrompt.length < 240)
-        assertFalse(prompt.userPrompt.contains("msg1"))
-        assertFalse(prompt.userPrompt.contains("msg3"))
-        assertTrue(prompt.userPrompt.contains("msg4"))
-        assertTrue(prompt.userPrompt.contains("msg6"))
+        assertTrue(prompt.systemPrompt.contains("Output ONLY the translation."))
+        assertTrue(prompt.userPrompt.contains("ko ranh"))
         assertTrue(prompt.userPrompt.contains("/no_think"))
     }
 
@@ -115,8 +60,7 @@ class PromptAndParserTest {
         val prompt = PromptBuilder.buildOutgoingTranslatePrompt(
             draft = "ok",
             targetLangPrompt = "the exact same language used by the chat partner (auto-detect from the context, or default to English)",
-            tone = com.kbtr.aikeyboard.ai.TranslationTone.POLITE_WORK,
-            chatContext = emptyList(),
+            tone = TranslationTone.POLITE_WORK,
             personaNote = "Very long persona note ".repeat(20),
             isQwen3Offline = true,
             isCompactOffline = true,
@@ -129,17 +73,89 @@ class PromptAndParserTest {
     @Test
     fun qwen3NoThinkPrefillInjectsEmptyThinkBlockSafely() {
         val raw = "<|im_start|>system\nTranslate.<|im_end|>\n<|im_start|>user\nhi<|im_end|>\n<|im_start|>assistant\n"
-        val patched = com.kbtr.aikeyboard.ai.OfflineLlamaEngine.applyQwen3NoThinkPrefill(raw, isQwen3 = true)
+        val patched = OfflineLlamaEngine.applyQwen3NoThinkPrefill(raw, isQwen3 = true)
         assertTrue(patched.endsWith("<|im_start|>assistant\n<think>\n\n</think>\n\n"))
 
         val rawNoTrailingNewline = "<|im_start|>system\nTranslate.<|im_end|>\n<|im_start|>user\nhi<|im_end|>\n<|im_start|>assistant"
-        val patchedNoTrailing = com.kbtr.aikeyboard.ai.OfflineLlamaEngine.applyQwen3NoThinkPrefill(rawNoTrailingNewline, isQwen3 = true)
+        val patchedNoTrailing = OfflineLlamaEngine.applyQwen3NoThinkPrefill(rawNoTrailingNewline, isQwen3 = true)
         assertTrue(patchedNoTrailing.endsWith("<|im_start|>assistant\n<think>\n\n</think>\n\n"))
 
         // Does not duplicate if already present
-        assertEquals(patched, com.kbtr.aikeyboard.ai.OfflineLlamaEngine.applyQwen3NoThinkPrefill(patched, isQwen3 = true))
+        assertEquals(patched, OfflineLlamaEngine.applyQwen3NoThinkPrefill(patched, isQwen3 = true))
 
         // Leaves non-Qwen3 untouched
-        assertEquals(raw, com.kbtr.aikeyboard.ai.OfflineLlamaEngine.applyQwen3NoThinkPrefill(raw, isQwen3 = false))
+        assertEquals(raw, OfflineLlamaEngine.applyQwen3NoThinkPrefill(raw, isQwen3 = false))
+    }
+
+    @Test
+    fun vietnamesePostProcessorFixesQ40SpellingGlitchesDuringStreamingAndCleanup() {
+        val cleaned = PromptBuilder.cleanLlmOutput(
+            raw = "Ánh đèn lấp lóp trên phố, bát cơm dẻn thơm phứt.",
+            targetLanguageCode = "vi",
+        )
+        assertEquals("Ánh đèn lấp lánh trên phố, bát cơm dẻo thơm phức.", cleaned)
+
+        val throttle = com.kbtr.aikeyboard.ai.StreamingTokenThrottle(minIntervalMs = 80L)
+        assertEquals(
+            "Ánh đèn lấp lánh",
+            throttle.onToken("Ánh đèn lấp lóp", nowMs = 100L, targetLanguageCode = "vi"),
+        )
+        // Does not alter unrelated Vietnamese words
+        assertEquals(
+            "Hôm nay trời đẹp quá",
+            PromptBuilder.cleanLlmOutput("Hôm nay trời đẹp quá", targetLanguageCode = "vi"),
+        )
+    }
+
+    @Test
+    fun culturalGlossaryInjectsIntoUserPromptWhileKeepingCompactSystemPromptStatic() {
+        val ruPrompt = PromptBuilder.buildOutgoingTranslatePrompt(
+            draft = "buổi tối cuối đông ăn bánh cuốn nóng",
+            targetLangPrompt = "Russian",
+            tone = TranslationTone.NATURAL_CHAT,
+            personaNote = "",
+            isQwen3Offline = true,
+            isCompactOffline = true,
+            targetLanguageCode = "ru",
+        )
+        assertTrue(ruPrompt.systemPrompt.length < 240)
+        assertFalse(ruPrompt.systemPrompt.contains("bánh cuốn"))
+        assertTrue(ruPrompt.userPrompt.contains("Glossary:"))
+        assertTrue(ruPrompt.userPrompt.contains("бань куон"))
+        assertTrue(ruPrompt.userPrompt.contains("конец зимы"))
+
+        val jaPrompt = PromptBuilder.buildOutgoingTranslatePrompt(
+            draft = "ăn bánh cuốn",
+            targetLangPrompt = "Japanese",
+            tone = TranslationTone.NATURAL_CHAT,
+            personaNote = "",
+            isQwen3Offline = true,
+            isCompactOffline = true,
+            targetLanguageCode = "ja",
+        )
+        assertTrue(jaPrompt.userPrompt.contains("バインクオン"))
+
+        val zhPrompt = PromptBuilder.buildOutgoingTranslatePrompt(
+            draft = "bánh cuốn",
+            targetLangPrompt = "Simplified Chinese",
+            tone = TranslationTone.NATURAL_CHAT,
+            personaNote = "",
+            isQwen3Offline = true,
+            isCompactOffline = true,
+            targetLanguageCode = "zh-Hans",
+        )
+        assertTrue(zhPrompt.userPrompt.contains("越南卷粉"))
+
+        // Unrelated text injects no glossary
+        val plainPrompt = PromptBuilder.buildOutgoingTranslatePrompt(
+            draft = "hẹn gặp bạn ngày mai",
+            targetLangPrompt = "English",
+            tone = TranslationTone.NATURAL_CHAT,
+            personaNote = "",
+            isQwen3Offline = true,
+            isCompactOffline = true,
+            targetLanguageCode = "en",
+        )
+        assertFalse(plainPrompt.userPrompt.contains("Glossary:"))
     }
 }

@@ -246,7 +246,6 @@ object VietnameseTelexEngine {
         var wordStartOut = 0
         var wordStartRaw = 0
         var transformed = false
-        var toneUndone = false
         var lockedRaw = false
         var standaloneWUsed = false
         var uoAutoHorned = false
@@ -267,20 +266,11 @@ object VietnameseTelexEngine {
                 wordStartOut = result.length
                 wordStartRaw = i + 1
                 transformed = false
-                toneUndone = false
                 lockedRaw = false
                 standaloneWUsed = false
                 continue
             }
             if (lockedRaw) {
-                // If a double-tap tone undo happened earlier (e.g. "p-a-s-s" -> "pas", "e-r-r" -> "er")
-                // and a vowel or non-Vietnamese letter (f/j/w/z) follows, restore full raw English word
-                // (so "password" and "error" keep both letters, while "tess"->"tes" and "tesst"->"test" stay intact).
-                if (toneUndone && (isVowel(ch) || lower == 'f' || lower == 'j' || lower == 'w' || lower == 'z')) {
-                    replaceCurrentWord(raw.substring(wordStartRaw, i + 1))
-                    toneUndone = false
-                    continue
-                }
                 result.append(ch)
                 continue
             }
@@ -327,14 +317,7 @@ object VietnameseTelexEngine {
             if (tone != null && hasNucleusVowel(current)) {
                 val existingTone = findExistingTone(current)
                 if (existingTone == tone) {
-                    // For 'f'/'j' (non-Vietnamese letters), restore full raw keystrokes so English words
-                    // like "coffee" and "offer" keep both letters. For s/r/x keep classic Telex undo (tess -> tes).
-                    if (lower == 'f' || lower == 'j') {
-                        replaceCurrentWord(raw.substring(wordStartRaw, i + 1))
-                    } else {
-                        replaceCurrentWord(stripTones(current) + ch)
-                        toneUndone = true
-                    }
+                    replaceCurrentWord(stripTones(current) + ch)
                     lockedRaw = true
                     continue
                 }

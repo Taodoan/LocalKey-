@@ -5,9 +5,6 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.inputmethodservice.InputMethodService
-import android.net.Uri
-import android.os.SystemClock
-import android.provider.Settings
 import android.text.InputType
 import android.view.KeyEvent
 import android.view.View
@@ -21,12 +18,10 @@ import androidx.core.view.inputmethod.InputContentInfoCompat
 import com.kbtr.aikeyboard.MainActivity
 import com.kbtr.aikeyboard.ai.AiCoordinator
 import com.kbtr.aikeyboard.ai.OfflineLlamaEngine
-import com.kbtr.aikeyboard.ai.SmartReplyOption
 import com.kbtr.aikeyboard.ai.TranslationTone
 import com.kbtr.aikeyboard.clipboard.ClipboardEntry
 import com.kbtr.aikeyboard.clipboard.ClipboardEntryType
 import com.kbtr.aikeyboard.clipboard.ClipboardHistoryManager
-import com.kbtr.aikeyboard.context.ChatContextBus
 import com.kbtr.aikeyboard.data.AppPreferences
 import com.kbtr.aikeyboard.data.EngineMode
 import com.kbtr.aikeyboard.data.KeyboardThemePresets
@@ -58,7 +53,6 @@ class KbtrInputMethodService : InputMethodService(), KeyboardActionListener {
     private var keyboardView: KbtrKeyboardView? = null
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private var chatAiJob: Job? = null
     private var translateJob: Job? = null
     private var debounceJob: Job? = null
     private var clipboardPruneJob: Job? = null
@@ -66,7 +60,6 @@ class KbtrInputMethodService : InputMethodService(), KeyboardActionListener {
     private val hostComposer = TelexComposer()
     private val pinyinComposer = PinyinComposer()
     private val draftBuffer = EditableTelexBuffer()
-    private val replyIntentBuffer = EditableTelexBuffer()
     private val syncController = LiveTranslateSyncController()
 
     private var activeInternalTarget = InternalInputTarget.NONE
@@ -82,10 +75,7 @@ class KbtrInputMethodService : InputMethodService(), KeyboardActionListener {
     private var isUpdatingHost = false
     private var lastHostComposingMs = 0L
     private var currentImeOptions = EditorInfo.IME_ACTION_UNSPECIFIED
-
-    // Text-edit D-pad selection mode (works on host InputConnection and internal preview buffers)
-    private var selectionModeActive = false
-    private var internalSelectionAnchor = -1
+    private var currentInputType = InputType.TYPE_CLASS_TEXT
 
     /**
      * Wraps every host InputConnection mutation so onUpdateSelection can tell its own echo
@@ -200,10 +190,8 @@ class KbtrInputMethodService : InputMethodService(), KeyboardActionListener {
         applyNavBarColor()
         hostComposer.reset()
         pinyinComposer.reset()
-        selectionModeActive = false
-        internalSelectionAnchor = -1
-        keyboardView?.setSelectionModeActive(false)
         currentImeOptions = info?.imeOptions ?: EditorInfo.IME_ACTION_UNSPECIFIED
+        currentInputType = info?.inputType ?: InputType.TYPE_CLASS_TEXT
         clipboardHistory.refreshFromSystem()
         pushClipboardState(clipboardHistory.entries.value)
         keyboardView?.setPasswordFieldFocused(isPasswordField(info))
@@ -223,9 +211,7 @@ class KbtrInputMethodService : InputMethodService(), KeyboardActionListener {
         commitHostComposing()
         commitPinyinIfNonEmpty()
         draftBuffer.finishComposing()
-        replyIntentBuffer.finishComposing()
         debounceJob?.cancel()
-        chatAiJob?.cancel()
         // Persist unsent Translate Box draft so reopening Translate restores it seamlessly
         if (::prefs.isInitialized) {
             prefs.setSavedTranslateDraft(draftBuffer.text)
@@ -233,11 +219,23 @@ class KbtrInputMethodService : InputMethodService(), KeyboardActionListener {
         // Reset panels & active internal focus back to normal keyboard state on hide
         activeInternalTarget = InternalInputTarget.NONE
         lastNonClipboardPanel = AiPanelMode.NONE
-        selectionModeActive = false
-        internalSelectionAnchor = -1
-        keyboardView?.setSelectionModeActive(false)
         keyboardView?.updatePinyinState("", emptyList())
         keyboardView?.resetToDefaultKeyboard()
+    }
+
+    private fun detachFinishedTranslateSegment() {
+        debounceJob?.cancel()
+        translateJob?.cancel()
+        coordinator.cancelOfflineGeneration()
+        syncController.onExternalHostCleared()
+        if (!draftBuffer.isEmpty) {
+            draftBuffer.clear()
+        }
+        if (::prefs.isInitialized && prefs.settings.value.savedTranslateDraft.isNotEmpty()) {
+            prefs.setSavedTranslateDraft("")
+        }
+        syncInternalDisplay(InternalInputTarget.DRAFT_TRANSLATE)
+        keyboardView?.setLiveSyncStatus(LiveSyncVisualState.IDLE, "")
     }
 
     override fun onUpdateSelection(
@@ -274,7 +272,8 @@ class KbtrInputMethodService : InputMethodService(), KeyboardActionListener {
         }
 
         // Single-cursor focus clarity: if user taps directly in the host chat box while an internal
-        // preview box is active, immediately transfer cursor/typing back to the host chat box!
+        // preview box is active, immediately transfer cursor/typing back to the host chat box
+        // and detach the finished translate segment so it clears cleanly without overwriting host text.
         if (!isUpdatingHost &&
             activeInternalTarget != InternalInputTarget.NONE &&
             now - lastHostPatchMs > 450L &&
@@ -282,8 +281,12 @@ class KbtrInputMethodService : InputMethodService(), KeyboardActionListener {
             now - lastInternalBoxTapMs > 350L &&
             (oldSelStart != newSelStart || oldSelEnd != newSelEnd)
         ) {
+            val prevTarget = activeInternalTarget
             commitPinyinIfNonEmpty()
-            commitInternalComposing(activeInternalTarget, triggerSync = false)
+            commitInternalComposing(prevTarget, triggerSync = false)
+            if (prevTarget == InternalInputTarget.DRAFT_TRANSLATE) {
+                detachFinishedTranslateSegment()
+            }
             activeInternalTarget = InternalInputTarget.NONE
             keyboardView?.setActiveInternalTarget(InternalInputTarget.NONE)
             return
@@ -319,7 +322,6 @@ class KbtrInputMethodService : InputMethodService(), KeyboardActionListener {
         debounceJob?.cancel()
         translateJob?.cancel()
         coordinator.cancelOfflineGeneration()
-        chatAiJob?.cancel()
         serviceScope.cancel()
         super.onDestroy()
     }
@@ -360,6 +362,12 @@ class KbtrInputMethodService : InputMethodService(), KeyboardActionListener {
 
     override fun onCharKey(ch: Char) {
         notifyTypingActivity()
+        keyboardView?.dismissQuickClipboardChip()
+        if (activeInternalTarget == InternalInputTarget.NONE &&
+            (syncController.lastSyncedTranslation.isNotEmpty() || !draftBuffer.isEmpty)
+        ) {
+            detachFinishedTranslateSegment()
+        }
         val settings = prefs.settings.value
         val isPwd = isPasswordField(currentInputEditorInfo)
         val isPinyinActive = settings.typingLayoutMode == TypingLayoutMode.CHINESE_PINYIN &&
@@ -481,17 +489,18 @@ class KbtrInputMethodService : InputMethodService(), KeyboardActionListener {
             onDraftSourceMutated()
             return
         }
-        if (activeInternalTarget == InternalInputTarget.REPLY_INTENT) {
-            replyIntentBuffer.insertText(text)
-            syncInternalDisplay(InternalInputTarget.REPLY_INTENT)
-            return
-        }
         commitHostComposing()
         withHostUpdate { currentInputConnection?.commitText(text, 1) }
     }
 
     override fun onBackspace() {
         notifyTypingActivity()
+        keyboardView?.dismissQuickClipboardChip()
+        if (activeInternalTarget == InternalInputTarget.NONE &&
+            (syncController.lastSyncedTranslation.isNotEmpty() || !draftBuffer.isEmpty)
+        ) {
+            detachFinishedTranslateSegment()
+        }
         if (!pinyinComposer.isEmpty) {
             pinyinComposer.backspace()
             if (activeInternalTarget == InternalInputTarget.NONE) {
@@ -517,11 +526,6 @@ class KbtrInputMethodService : InputMethodService(), KeyboardActionListener {
             draftBuffer.backspace(telex)
             syncInternalDisplay(InternalInputTarget.DRAFT_TRANSLATE)
             onDraftSourceMutated()
-            return
-        }
-        if (activeInternalTarget == InternalInputTarget.REPLY_INTENT) {
-            replyIntentBuffer.backspace(telex)
-            syncInternalDisplay(InternalInputTarget.REPLY_INTENT)
             return
         }
 
@@ -551,6 +555,11 @@ class KbtrInputMethodService : InputMethodService(), KeyboardActionListener {
 
     override fun onDeleteWord() {
         notifyTypingActivity()
+        if (activeInternalTarget == InternalInputTarget.NONE &&
+            (syncController.lastSyncedTranslation.isNotEmpty() || !draftBuffer.isEmpty)
+        ) {
+            detachFinishedTranslateSegment()
+        }
         if (!pinyinComposer.isEmpty) {
             pinyinComposer.reset()
             if (activeInternalTarget == InternalInputTarget.NONE) {
@@ -569,11 +578,6 @@ class KbtrInputMethodService : InputMethodService(), KeyboardActionListener {
             draftBuffer.deletePreviousWord()
             syncInternalDisplay(InternalInputTarget.DRAFT_TRANSLATE)
             onDraftSourceMutated()
-            return
-        }
-        if (activeInternalTarget == InternalInputTarget.REPLY_INTENT) {
-            replyIntentBuffer.deletePreviousWord()
-            syncInternalDisplay(InternalInputTarget.REPLY_INTENT)
             return
         }
 
@@ -603,13 +607,10 @@ class KbtrInputMethodService : InputMethodService(), KeyboardActionListener {
 
     override fun onSelectPinyinCandidate(candidate: PinyinCandidate) {
         val hanzi = pinyinComposer.selectCandidate(candidate)
-        if (activeInternalTarget != InternalInputTarget.NONE) {
-            val buffer = if (activeInternalTarget == InternalInputTarget.DRAFT_TRANSLATE) draftBuffer else replyIntentBuffer
-            buffer.insertText(hanzi)
-            syncInternalDisplay(activeInternalTarget)
-            if (activeInternalTarget == InternalInputTarget.DRAFT_TRANSLATE) {
-                onDraftSourceMutated()
-            }
+        if (activeInternalTarget == InternalInputTarget.DRAFT_TRANSLATE) {
+            draftBuffer.insertText(hanzi)
+            syncInternalDisplay(InternalInputTarget.DRAFT_TRANSLATE)
+            onDraftSourceMutated()
         } else {
             val ic = currentInputConnection
             if (ic != null) {
@@ -631,16 +632,19 @@ class KbtrInputMethodService : InputMethodService(), KeyboardActionListener {
 
     override fun onSpace() {
         notifyTypingActivity()
+        keyboardView?.dismissQuickClipboardChip()
+        if (activeInternalTarget == InternalInputTarget.NONE &&
+            (syncController.lastSyncedTranslation.isNotEmpty() || !draftBuffer.isEmpty)
+        ) {
+            detachFinishedTranslateSegment()
+        }
         if (!pinyinComposer.isEmpty) {
             val committed = pinyinComposer.commitTopOrRaw()
             if (!committed.isNullOrEmpty()) {
-                if (activeInternalTarget != InternalInputTarget.NONE) {
-                    val buffer = if (activeInternalTarget == InternalInputTarget.DRAFT_TRANSLATE) draftBuffer else replyIntentBuffer
-                    buffer.insertText(committed)
-                    syncInternalDisplay(activeInternalTarget)
-                    if (activeInternalTarget == InternalInputTarget.DRAFT_TRANSLATE) {
-                        onDraftSourceMutated()
-                    }
+                if (activeInternalTarget == InternalInputTarget.DRAFT_TRANSLATE) {
+                    draftBuffer.insertText(committed)
+                    syncInternalDisplay(InternalInputTarget.DRAFT_TRANSLATE)
+                    onDraftSourceMutated()
                 } else {
                     val ic = currentInputConnection
                     if (ic != null) {
@@ -667,11 +671,6 @@ class KbtrInputMethodService : InputMethodService(), KeyboardActionListener {
             draftBuffer.insertChar(' ', telexEnabled = false)
             syncInternalDisplay(InternalInputTarget.DRAFT_TRANSLATE)
             onDraftSourceMutated()
-            return
-        }
-        if (activeInternalTarget == InternalInputTarget.REPLY_INTENT) {
-            replyIntentBuffer.insertChar(' ', telexEnabled = false)
-            syncInternalDisplay(InternalInputTarget.REPLY_INTENT)
             return
         }
 
@@ -711,6 +710,16 @@ class KbtrInputMethodService : InputMethodService(), KeyboardActionListener {
             keyboardView?.updatePinyinState("", emptyList())
             return
         }
+        val visualSpec = EnterKeyPolicy.resolveVisualSpec(
+            imeOptions = currentImeOptions,
+            shiftState = shiftState,
+            activeInternalTarget = activeInternalTarget,
+            liveSyncState = liveSyncStateFromCurrent(),
+        )
+        if (shiftState != ShiftState.OFF && visualSpec.tapInsertsNewline) {
+            onInsertNewline()
+            return
+        }
         if (activeInternalTarget == InternalInputTarget.DRAFT_TRANSLATE) {
             draftBuffer.finishComposing()
             when (syncController.onEnterPressed()) {
@@ -726,7 +735,9 @@ class KbtrInputMethodService : InputMethodService(), KeyboardActionListener {
                     prefs.setSavedTranslateDraft("")
                     syncInternalDisplay(InternalInputTarget.DRAFT_TRANSLATE)
                     keyboardView?.setLiveSyncStatus(LiveSyncVisualState.IDLE, "Đã gửi!")
-                    performHostEnterOrSend()
+                    if (EnterKeyPolicy.hasExecutableImeAction(currentImeOptions)) {
+                        performHostEnterOrSend()
+                    }
                 }
                 LiveTranslateSyncController.EnterDecision.NORMAL_HOST_ENTER -> {
                     performHostEnterOrSend()
@@ -734,24 +745,56 @@ class KbtrInputMethodService : InputMethodService(), KeyboardActionListener {
             }
             return
         }
-        if (activeInternalTarget == InternalInputTarget.REPLY_INTENT) {
-            onGenerateSmartReplies()
+        performHostEnterOrSend()
+    }
+
+    override fun onInsertNewline() {
+        notifyTypingActivity()
+        if (!pinyinComposer.isEmpty) {
+            commitPinyinIfNonEmpty()
+        }
+        if (shiftState == ShiftState.ONCE) {
+            shiftState = ShiftState.OFF
+            keyboardView?.setShiftState(ShiftState.OFF)
+        }
+        if (activeInternalTarget == InternalInputTarget.DRAFT_TRANSLATE) {
+            draftBuffer.finishComposing()
+            draftBuffer.insertChar('\n', telexEnabled = false)
+            syncInternalDisplay(InternalInputTarget.DRAFT_TRANSLATE)
+            onDraftSourceMutated()
             return
         }
-        performHostEnterOrSend()
+        commitHostComposing()
+        val ic = currentInputConnection ?: return
+        withHostUpdate {
+            if ((currentInputType and InputType.TYPE_MASK_CLASS) == 0) {
+                ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
+                ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
+            } else {
+                ic.commitText("\n", 1)
+            }
+        }
+        maybeAutoCapitalize()
     }
 
     private fun performHostEnterOrSend() {
         commitHostComposing()
         val ic = currentInputConnection ?: return
-        val action = currentImeOptions and EditorInfo.IME_MASK_ACTION
         withHostUpdate {
-            if (action != EditorInfo.IME_ACTION_NONE && action != EditorInfo.IME_ACTION_UNSPECIFIED) {
+            if (EnterKeyPolicy.hasExecutableImeAction(currentImeOptions)) {
+                val action = currentImeOptions and EditorInfo.IME_MASK_ACTION
                 ic.performEditorAction(action)
-            } else {
+            } else if ((currentInputType and InputType.TYPE_MASK_CLASS) == 0) {
                 ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
                 ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
+            } else {
+                ic.commitText("\n", 1)
             }
+        }
+        if (!EnterKeyPolicy.hasExecutableImeAction(currentImeOptions) &&
+            (currentInputType and InputType.TYPE_MASK_CLASS) != 0
+        ) {
+            maybeAutoCapitalize()
         }
     }
 
@@ -764,7 +807,6 @@ class KbtrInputMethodService : InputMethodService(), KeyboardActionListener {
         commitHostComposing()
         commitPinyinIfNonEmpty()
         commitInternalComposing(InternalInputTarget.DRAFT_TRANSLATE, triggerSync = false)
-        commitInternalComposing(InternalInputTarget.REPLY_INTENT, triggerSync = false)
         prefs.setTelexEnabled(!prefs.settings.value.telexEnabled)
     }
 
@@ -772,7 +814,6 @@ class KbtrInputMethodService : InputMethodService(), KeyboardActionListener {
         commitHostComposing()
         commitPinyinIfNonEmpty()
         commitInternalComposing(InternalInputTarget.DRAFT_TRANSLATE, triggerSync = false)
-        commitInternalComposing(InternalInputTarget.REPLY_INTENT, triggerSync = false)
         prefs.cycleTypingLayoutMode()
         if (prefs.settings.value.typingLayoutMode == TypingLayoutMode.CHINESE_PINYIN) {
             if (shiftState == ShiftState.ONCE) {
@@ -819,192 +860,28 @@ class KbtrInputMethodService : InputMethodService(), KeyboardActionListener {
         prefs.settings.value.customThemes.firstOrNull { it.id == presetId }?.let { prefs.applyCustomTheme(it) }
     }
 
-    // ---- Gboard-style text editing D-pad (host InputConnection + internal preview buffers) ----
-
-    override fun onTextEditAction(action: TextEditAction) {
-        notifyTypingActivity()
-        commitPinyinIfNonEmpty()
-        when (activeInternalTarget) {
-            InternalInputTarget.DRAFT_TRANSLATE -> handleInternalTextEdit(draftBuffer, InternalInputTarget.DRAFT_TRANSLATE, action)
-            InternalInputTarget.REPLY_INTENT -> handleInternalTextEdit(replyIntentBuffer, InternalInputTarget.REPLY_INTENT, action)
-            InternalInputTarget.NONE -> handleHostTextEdit(action)
-        }
-        keyboardView?.setSelectionModeActive(selectionModeActive)
-    }
-
-    private fun internalSelectionRange(buffer: EditableTelexBuffer): Pair<Int, Int>? {
-        if (!selectionModeActive || internalSelectionAnchor < 0) return null
-        val anchor = internalSelectionAnchor.coerceIn(0, buffer.text.length)
-        val cursor = buffer.cursor
-        if (anchor == cursor) return null
-        return minOf(anchor, cursor) to maxOf(anchor, cursor)
-    }
-
-    private fun deleteInternalRange(buffer: EditableTelexBuffer, start: Int, end: Int) {
-        buffer.setCursor(end)
-        while (buffer.cursor > start) {
-            buffer.backspace(false)
-        }
-    }
-
-    private fun verticalCursorTarget(text: String, cursor: Int, up: Boolean): Int {
-        val lineStart = text.lastIndexOf('\n', cursor - 1) + 1
-        val col = cursor - lineStart
-        if (up) {
-            if (lineStart == 0) return 0
-            val prevEnd = lineStart - 1
-            val prevStart = text.lastIndexOf('\n', prevEnd - 1) + 1
-            return prevStart + minOf(col, prevEnd - prevStart)
-        }
-        val lineEnd = text.indexOf('\n', cursor).let { if (it < 0) text.length else it }
-        if (lineEnd >= text.length) return text.length
-        val nextStart = lineEnd + 1
-        val nextEnd = text.indexOf('\n', nextStart).let { if (it < 0) text.length else it }
-        return nextStart + minOf(col, nextEnd - nextStart)
-    }
-
-    private fun handleInternalTextEdit(
-        buffer: EditableTelexBuffer,
-        target: InternalInputTarget,
-        action: TextEditAction,
-    ) {
-        buffer.finishComposing()
-        val text = buffer.text
-        val telex = prefs.settings.value.telexEnabled
-        var mutated = false
-
-        fun moveTo(newPos: Int) {
-            if (selectionModeActive && internalSelectionAnchor < 0) {
-                internalSelectionAnchor = buffer.cursor
-            }
-            if (!selectionModeActive) internalSelectionAnchor = -1
-            buffer.setCursor(newPos)
-        }
-
-        when (action) {
-            TextEditAction.MOVE_LEFT -> moveTo(buffer.cursor - 1)
-            TextEditAction.MOVE_RIGHT -> moveTo(buffer.cursor + 1)
-            TextEditAction.MOVE_UP -> moveTo(verticalCursorTarget(text, buffer.cursor, up = true))
-            TextEditAction.MOVE_DOWN -> moveTo(verticalCursorTarget(text, buffer.cursor, up = false))
-            TextEditAction.MOVE_LINE_START -> moveTo(text.lastIndexOf('\n', buffer.cursor - 1) + 1)
-            TextEditAction.MOVE_LINE_END -> {
-                moveTo(text.indexOf('\n', buffer.cursor).let { if (it < 0) text.length else it })
-            }
-            TextEditAction.TOGGLE_SELECTION -> {
-                selectionModeActive = !selectionModeActive
-                internalSelectionAnchor = if (selectionModeActive) buffer.cursor else -1
-            }
-            TextEditAction.SELECT_ALL -> {
-                selectionModeActive = true
-                internalSelectionAnchor = 0
-                buffer.setCursor(text.length)
-            }
-            TextEditAction.COPY -> {
-                val range = internalSelectionRange(buffer)
-                val chunk = if (range != null) text.substring(range.first, range.second) else text
-                if (chunk.isNotEmpty()) clipboardHistory.copyTextToSystemClipboard(chunk)
-            }
-            TextEditAction.CUT -> {
-                val range = internalSelectionRange(buffer)
-                if (range != null) {
-                    clipboardHistory.copyTextToSystemClipboard(text.substring(range.first, range.second))
-                    deleteInternalRange(buffer, range.first, range.second)
-                    mutated = true
+    override fun onCycleOfflineModelProfile() {
+        serviceScope.launch {
+            val switched = coordinator.cycleOfflineProfile()
+            if (switched != null) {
+                val (profile, model) = switched
+                Toast.makeText(
+                    this@KbtrInputMethodService,
+                    "${profile.labelVi}: ${model.name}",
+                    Toast.LENGTH_SHORT,
+                ).show()
+                if (activeInternalTarget == InternalInputTarget.DRAFT_TRANSLATE) {
+                    keyboardView?.setLiveSyncStatus(
+                        liveSyncStateFromCurrent(),
+                        "${profile.labelVi} • ${model.name}",
+                    )
                 }
-                selectionModeActive = false
-                internalSelectionAnchor = -1
-            }
-            TextEditAction.PASTE -> {
-                val clip = clipboardHistory.getLatestTextClip()
-                if (!clip.isNullOrEmpty()) {
-                    internalSelectionRange(buffer)?.let { deleteInternalRange(buffer, it.first, it.second) }
-                    buffer.insertText(clip)
-                    mutated = true
-                }
-                selectionModeActive = false
-                internalSelectionAnchor = -1
-            }
-            TextEditAction.BACKSPACE -> {
-                val range = internalSelectionRange(buffer)
-                if (range != null) {
-                    deleteInternalRange(buffer, range.first, range.second)
-                } else {
-                    buffer.backspace(telex)
-                }
-                selectionModeActive = false
-                internalSelectionAnchor = -1
-                mutated = true
-            }
-        }
-        syncInternalDisplay(target)
-        if (mutated && target == InternalInputTarget.DRAFT_TRANSLATE) {
-            onDraftSourceMutated()
-        }
-    }
-
-    private fun sendHostNavKey(ic: InputConnection, keyCode: Int) {
-        val now = SystemClock.uptimeMillis()
-        val shifted = selectionModeActive
-        val meta = if (shifted) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0
-        withHostUpdate {
-            if (shifted) {
-                ic.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SHIFT_LEFT, 0, KeyEvent.META_SHIFT_ON))
-            }
-            ic.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0, meta))
-            ic.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, keyCode, 0, meta))
-            if (shifted) {
-                ic.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_SHIFT_LEFT, 0, 0))
-            }
-        }
-    }
-
-    private fun handleHostTextEdit(action: TextEditAction) {
-        commitHostComposing()
-        val ic = currentInputConnection ?: return
-        when (action) {
-            TextEditAction.MOVE_LEFT -> sendHostNavKey(ic, KeyEvent.KEYCODE_DPAD_LEFT)
-            TextEditAction.MOVE_RIGHT -> sendHostNavKey(ic, KeyEvent.KEYCODE_DPAD_RIGHT)
-            TextEditAction.MOVE_UP -> sendHostNavKey(ic, KeyEvent.KEYCODE_DPAD_UP)
-            TextEditAction.MOVE_DOWN -> sendHostNavKey(ic, KeyEvent.KEYCODE_DPAD_DOWN)
-            TextEditAction.MOVE_LINE_START -> sendHostNavKey(ic, KeyEvent.KEYCODE_MOVE_HOME)
-            TextEditAction.MOVE_LINE_END -> sendHostNavKey(ic, KeyEvent.KEYCODE_MOVE_END)
-            TextEditAction.TOGGLE_SELECTION -> selectionModeActive = !selectionModeActive
-            TextEditAction.SELECT_ALL -> {
-                withHostUpdate { ic.performContextMenuAction(android.R.id.selectAll) }
-                selectionModeActive = false
-            }
-            TextEditAction.COPY -> {
-                val sel = ic.getSelectedText(0)?.toString().orEmpty()
-                if (sel.isNotEmpty()) {
-                    clipboardHistory.copyTextToSystemClipboard(sel)
-                } else {
-                    ic.performContextMenuAction(android.R.id.copy)
-                }
-                selectionModeActive = false
-            }
-            TextEditAction.CUT -> {
-                val sel = ic.getSelectedText(0)?.toString().orEmpty()
-                if (sel.isNotEmpty()) {
-                    clipboardHistory.copyTextToSystemClipboard(sel)
-                    withHostUpdate { ic.commitText("", 1) }
-                } else {
-                    withHostUpdate { ic.performContextMenuAction(android.R.id.cut) }
-                }
-                selectionModeActive = false
-            }
-            TextEditAction.PASTE -> {
-                val handled = withHostUpdate { ic.performContextMenuAction(android.R.id.paste) }
-                if (!handled) {
-                    val clip = clipboardHistory.getLatestTextClip()
-                    if (!clip.isNullOrEmpty()) {
-                        withHostUpdate { ic.commitText(clip, 1) }
-                    }
-                }
-                selectionModeActive = false
-            }
-            TextEditAction.BACKSPACE -> {
-                selectionModeActive = false
-                onBackspace()
+            } else {
+                Toast.makeText(
+                    this@KbtrInputMethodService,
+                    "Cần tải ít nhất 2 model GGUF (vd: 4B & 1.7B) để chuyển Profile nhanh",
+                    Toast.LENGTH_SHORT,
+                ).show()
             }
         }
     }
@@ -1040,23 +917,6 @@ class KbtrInputMethodService : InputMethodService(), KeyboardActionListener {
         startActivity(intent)
     }
 
-    override fun onOpenAppInfoForRestrictedSettings() {
-        val intent = Intent(
-            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-            Uri.parse("package:$packageName"),
-        ).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        startActivity(intent)
-    }
-
-    override fun onOpenAccessibilitySettings() {
-        val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        startActivity(intent)
-    }
-
     override fun onCycleEngineMode() {
         val next = when (prefs.settings.value.engineMode) {
             EngineMode.HYBRID -> EngineMode.ONLINE
@@ -1075,13 +935,11 @@ class KbtrInputMethodService : InputMethodService(), KeyboardActionListener {
         if (mode != AiPanelMode.CLIPBOARD &&
             mode != AiPanelMode.LANGUAGE_PICKER &&
             mode != AiPanelMode.QUICK_MENU &&
-            mode != AiPanelMode.TEXT_EDIT &&
             mode != AiPanelMode.RESIZE &&
             mode != AiPanelMode.THEME_QUICK
         ) {
             lastNonClipboardPanel = mode
         }
-        chatAiJob?.cancel()
         when (mode) {
             AiPanelMode.TRANSLATE_LIVE -> {
                 // If user sent the translated message while keyboard was hidden, clear saved draft now
@@ -1108,18 +966,9 @@ class KbtrInputMethodService : InputMethodService(), KeyboardActionListener {
                     else -> keyboardView?.setLiveSyncStatus(LiveSyncVisualState.IDLE)
                 }
             }
-            AiPanelMode.CHAT_ASSISTANT -> {
-                onChatSubTabChanged(ChatSubTab.READ)
-            }
             AiPanelMode.CLIPBOARD -> {
                 clipboardHistory.refreshFromSystem()
                 pushClipboardState(clipboardHistory.entries.value)
-            }
-            AiPanelMode.TEXT_EDIT -> {
-                // Text edit panel always targets the host field; reset any stale selection state
-                selectionModeActive = false
-                internalSelectionAnchor = -1
-                keyboardView?.setSelectionModeActive(false)
             }
             AiPanelMode.QUICK_MENU,
             AiPanelMode.LANGUAGE_PICKER,
@@ -1131,16 +980,9 @@ class KbtrInputMethodService : InputMethodService(), KeyboardActionListener {
     }
 
     override fun onInternalCursorChanged(target: InternalInputTarget, position: Int) {
-        when (target) {
-            InternalInputTarget.DRAFT_TRANSLATE -> {
-                draftBuffer.setCursor(position)
-                syncInternalDisplay(target)
-            }
-            InternalInputTarget.REPLY_INTENT -> {
-                replyIntentBuffer.setCursor(position)
-                syncInternalDisplay(target)
-            }
-            InternalInputTarget.NONE -> Unit
+        if (target == InternalInputTarget.DRAFT_TRANSLATE) {
+            draftBuffer.setCursor(position)
+            syncInternalDisplay(target)
         }
     }
 
@@ -1149,10 +991,6 @@ class KbtrInputMethodService : InputMethodService(), KeyboardActionListener {
             InternalInputTarget.DRAFT_TRANSLATE -> {
                 draftBuffer.moveCursorBy(delta)
                 syncInternalDisplay(InternalInputTarget.DRAFT_TRANSLATE)
-            }
-            InternalInputTarget.REPLY_INTENT -> {
-                replyIntentBuffer.moveCursorBy(delta)
-                syncInternalDisplay(InternalInputTarget.REPLY_INTENT)
             }
             InternalInputTarget.NONE -> {
                 commitHostComposing()
@@ -1201,7 +1039,9 @@ class KbtrInputMethodService : InputMethodService(), KeyboardActionListener {
             ClipboardEntryType.TEXT -> {
                 val txt = entry.text.orEmpty()
                 if (txt.isEmpty()) return
-                if (lastNonClipboardPanel == AiPanelMode.TRANSLATE_LIVE) {
+                if (lastNonClipboardPanel == AiPanelMode.TRANSLATE_LIVE ||
+                    activeInternalTarget == InternalInputTarget.DRAFT_TRANSLATE
+                ) {
                     draftBuffer.insertText(txt)
                     keyboardView?.setPanelMode(AiPanelMode.TRANSLATE_LIVE)
                     syncInternalDisplay(InternalInputTarget.DRAFT_TRANSLATE)
@@ -1209,6 +1049,8 @@ class KbtrInputMethodService : InputMethodService(), KeyboardActionListener {
                 } else {
                     commitHostComposing()
                     withHostUpdate { currentInputConnection?.commitText(txt, 1) }
+                    lastNonClipboardPanel = AiPanelMode.NONE
+                    keyboardView?.setPanelMode(AiPanelMode.NONE)
                 }
             }
             ClipboardEntryType.IMAGE -> {
@@ -1220,17 +1062,20 @@ class KbtrInputMethodService : InputMethodService(), KeyboardActionListener {
                     ).show()
                     return
                 }
-                commitImageToHost(entry)
+                if (commitImageToHost(entry)) {
+                    lastNonClipboardPanel = AiPanelMode.NONE
+                    keyboardView?.setPanelMode(AiPanelMode.NONE)
+                }
             }
         }
     }
 
-    private fun commitImageToHost(entry: ClipboardEntry) {
-        val ic = currentInputConnection ?: return
-        val editorInfo = currentInputEditorInfo ?: return
+    private fun commitImageToHost(entry: ClipboardEntry): Boolean {
+        val ic = currentInputConnection ?: return false
+        val editorInfo = currentInputEditorInfo ?: return false
         val uri = clipboardHistory.getShareableUri(entry) ?: run {
             Toast.makeText(this, "Ảnh đã hết hạn hoặc bị xóa", Toast.LENGTH_SHORT).show()
-            return
+            return false
         }
         val contentInfo = InputContentInfoCompat(
             uri,
@@ -1249,6 +1094,7 @@ class KbtrInputMethodService : InputMethodService(), KeyboardActionListener {
         if (!ok) {
             Toast.makeText(this, "Ô nhập hiện tại không hỗ trợ dán ảnh trực tiếp", Toast.LENGTH_SHORT).show()
         }
+        return ok
     }
 
     override fun onDeleteClipboardEntry(id: String) {
@@ -1298,27 +1144,6 @@ class KbtrInputMethodService : InputMethodService(), KeyboardActionListener {
         }
     }
 
-    override fun onChatSubTabChanged(tab: ChatSubTab) {
-        chatAiJob?.cancel()
-        when (tab) {
-            ChatSubTab.READ -> onRescanChat()
-            ChatSubTab.REPLIES -> {
-                val accessible = ChatContextBus.isAccessibilityActive.value
-                val snap = ChatContextBus.requestImmediateCapture()
-                if (snap != null && snap.messages.isNotEmpty()) {
-                    onGenerateSmartReplies()
-                } else {
-                    keyboardView?.showSmartReplies(
-                        replies = emptyList(),
-                        metaLabel = "",
-                        accessibilityEnabled = accessible,
-                        errorMsg = if (accessible) "Mở 1 đoạn chat hoặc gõ ý ngắn rồi bấm \"Tạo 3 câu\"." else null,
-                    )
-                }
-            }
-        }
-    }
-
     override fun onInternalBoxFocused(target: InternalInputTarget) {
         if (target != InternalInputTarget.NONE) {
             lastInternalBoxTapMs = System.currentTimeMillis()
@@ -1328,35 +1153,23 @@ class KbtrInputMethodService : InputMethodService(), KeyboardActionListener {
             commitHostComposing()
             commitInternalComposing(activeInternalTarget, triggerSync = false)
             activeInternalTarget = target
-            if (selectionModeActive) {
-                selectionModeActive = false
-                internalSelectionAnchor = -1
-                keyboardView?.setSelectionModeActive(false)
-            }
             keyboardView?.setActiveInternalTarget(target)
         }
     }
 
     override fun onClearInternalInput(target: InternalInputTarget) {
-        when (target) {
-            InternalInputTarget.DRAFT_TRANSLATE -> {
-                debounceJob?.cancel()
-                translateJob?.cancel()
-                coordinator.cancelOfflineGeneration()
-                draftBuffer.clear()
-                prefs.setSavedTranslateDraft("")
-                val patch = syncController.onClearAll()
-                if (patch != null) {
-                    applyHostPatch(patch)
-                }
-                syncInternalDisplay(target)
-                keyboardView?.setLiveSyncStatus(LiveSyncVisualState.IDLE, "")
+        if (target == InternalInputTarget.DRAFT_TRANSLATE) {
+            debounceJob?.cancel()
+            translateJob?.cancel()
+            coordinator.cancelOfflineGeneration()
+            draftBuffer.clear()
+            prefs.setSavedTranslateDraft("")
+            val patch = syncController.onClearAll()
+            if (patch != null) {
+                applyHostPatch(patch)
             }
-            InternalInputTarget.REPLY_INTENT -> {
-                replyIntentBuffer.clear()
-                syncInternalDisplay(target)
-            }
-            InternalInputTarget.NONE -> Unit
+            syncInternalDisplay(target)
+            keyboardView?.setLiveSyncStatus(LiveSyncVisualState.IDLE, "")
         }
     }
 
@@ -1459,13 +1272,12 @@ class KbtrInputMethodService : InputMethodService(), KeyboardActionListener {
             return
         }
         val (seq, sourceToTranslate) = req
-        val contextMsgs = ChatContextBus.requestImmediateCapture()?.messages.orEmpty()
 
         translateJob?.cancel()
         coordinator.cancelOfflineGeneration()
         translateJob = serviceScope.launch {
             keyboardView?.setLiveSyncStatus(LiveSyncVisualState.SYNCING, "Đang dịch & đồng bộ...")
-            val res = coordinator.translateOutgoing(sourceToTranslate, contextMsgs) { partial ->
+            val res = coordinator.translateOutgoing(sourceToTranslate) { partial ->
                 serviceScope.launch(Dispatchers.Main) {
                     val partialPatch = syncController.onPartialTranslation(seq, sourceToTranslate, partial)
                     if (partialPatch != null) {
@@ -1533,122 +1345,6 @@ class KbtrInputMethodService : InputMethodService(), KeyboardActionListener {
         }
     }
 
-    // ---- Chat Assistant workflows (Read Chat & Smart Replies) ----
-
-    override fun onRescanChat() {
-        val accessible = ChatContextBus.isAccessibilityActive.value
-        if (!accessible) {
-            keyboardView?.showReadChatResults(
-                detectedLanguage = "Chưa bật quyền",
-                items = emptyList(),
-                metaLabel = "",
-                accessibilityEnabled = false,
-            )
-            return
-        }
-
-        val snap = ChatContextBus.requestImmediateCapture()
-        if (snap == null || snap.messages.isEmpty()) {
-            keyboardView?.showReadChatResults(
-                detectedLanguage = "Chưa có tin nhắn",
-                items = emptyList(),
-                metaLabel = "",
-                accessibilityEnabled = true,
-            )
-            return
-        }
-
-        chatAiJob?.cancel()
-        chatAiJob = serviceScope.launch {
-            keyboardView?.setChatLoading(true, "AI đang dịch ${snap.messages.size} tin nhắn...")
-            val result = coordinator.translateScreenChat(snap.messages)
-            result.onSuccess { res ->
-                keyboardView?.setChatLoading(false, "")
-                keyboardView?.showReadChatResults(
-                    detectedLanguage = res.detectedLanguage,
-                    items = res.items,
-                    metaLabel = "${res.engineLabel} • ${res.latencyMs}ms",
-                    accessibilityEnabled = true,
-                )
-            }.onFailure { err ->
-                keyboardView?.setChatLoading(false, err.message ?: "Lỗi dịch đoạn chat")
-            }
-        }
-    }
-
-    override fun onSilentScreenshotScan() {
-        if (!ChatContextBus.isAccessibilityActive.value) {
-            keyboardView?.showReadChatResults(
-                detectedLanguage = "Chưa bật quyền",
-                items = emptyList(),
-                metaLabel = "",
-                accessibilityEnabled = false,
-            )
-            return
-        }
-        chatAiJob?.cancel()
-        chatAiJob = serviceScope.launch {
-            keyboardView?.setChatLoading(true, "Đang đọc ảnh màn hình trên RAM (không lưu ảnh)...")
-            val bmpRes = ChatContextBus.requestSilentScreenshotBitmap()
-            val bmp = bmpRes.getOrElse { err ->
-                keyboardView?.setChatLoading(false, err.message ?: "Không chụp ngầm được")
-                return@launch
-            }
-            try {
-                val res = coordinator.translateScreenBitmap(bmp)
-                res.onSuccess { chatRes ->
-                    keyboardView?.setChatLoading(false, "")
-                    keyboardView?.showReadChatResults(
-                        detectedLanguage = chatRes.detectedLanguage,
-                        items = chatRes.items,
-                        metaLabel = "${chatRes.engineLabel} • ${chatRes.latencyMs}ms",
-                        accessibilityEnabled = true,
-                    )
-                }.onFailure { err ->
-                    keyboardView?.setChatLoading(false, err.message ?: "Không dịch được ảnh màn hình")
-                }
-            } finally {
-                if (!bmp.isRecycled) bmp.recycle()
-            }
-        }
-    }
-
-    override fun onGenerateSmartReplies() {
-        replyIntentBuffer.finishComposing()
-        val intentText = replyIntentBuffer.text.trim()
-        val accessible = ChatContextBus.isAccessibilityActive.value
-        val contextMsgs = ChatContextBus.requestImmediateCapture()?.messages.orEmpty()
-
-        chatAiJob?.cancel()
-        chatAiJob = serviceScope.launch {
-            keyboardView?.setChatLoading(true, "AI đang nghĩ 3 câu trả lời tự nhiên...")
-            val res = coordinator.generateSmartReplies(contextMsgs, intentText)
-            res.onSuccess { out ->
-                keyboardView?.setChatLoading(false, "")
-                keyboardView?.showSmartReplies(
-                    replies = out.replies,
-                    metaLabel = "${out.engineLabel} • ${out.latencyMs}ms — Chạm để điền",
-                    accessibilityEnabled = accessible,
-                )
-            }.onFailure { err ->
-                keyboardView?.setChatLoading(false, "")
-                keyboardView?.showSmartReplies(
-                    replies = emptyList(),
-                    metaLabel = "",
-                    accessibilityEnabled = accessible,
-                    errorMsg = err.message ?: "Không tạo được gợi ý",
-                )
-            }
-        }
-    }
-
-    override fun onApplySmartReply(reply: SmartReplyOption) {
-        commitPinyinIfNonEmpty()
-        commitHostComposing()
-        withHostUpdate { currentInputConnection?.commitText(reply.replyText, 1) }
-        keyboardView?.setChatLoading(false, "Đã điền câu trả lời!")
-    }
-
     // ---- Internal & Pinyin composer helpers ----
 
     private fun commitTextToActiveTarget(text: String, finishHostComposing: Boolean) {
@@ -1657,10 +1353,6 @@ class KbtrInputMethodService : InputMethodService(), KeyboardActionListener {
                 draftBuffer.insertText(text)
                 syncInternalDisplay(InternalInputTarget.DRAFT_TRANSLATE)
                 onDraftSourceMutated()
-            }
-            InternalInputTarget.REPLY_INTENT -> {
-                replyIntentBuffer.insertText(text)
-                syncInternalDisplay(InternalInputTarget.REPLY_INTENT)
             }
             InternalInputTarget.NONE -> {
                 val ic = currentInputConnection ?: return
@@ -1703,42 +1395,23 @@ class KbtrInputMethodService : InputMethodService(), KeyboardActionListener {
     }
 
     private fun handleInternalChar(target: InternalInputTarget, ch: Char, telexEnabled: Boolean) {
-        val buffer = if (target == InternalInputTarget.DRAFT_TRANSLATE) draftBuffer else replyIntentBuffer
-        buffer.insertChar(ch, telexEnabled)
+        if (target != InternalInputTarget.DRAFT_TRANSLATE) return
+        draftBuffer.insertChar(ch, telexEnabled)
         syncInternalDisplay(target)
-        if (target == InternalInputTarget.DRAFT_TRANSLATE) {
-            onDraftSourceMutated()
-        }
+        onDraftSourceMutated()
     }
 
     private fun commitInternalComposing(target: InternalInputTarget, triggerSync: Boolean) {
-        when (target) {
-            InternalInputTarget.DRAFT_TRANSLATE -> {
-                if (draftBuffer.hasActiveComposing) {
-                    draftBuffer.finishComposing()
-                    syncInternalDisplay(target)
-                    if (triggerSync) onDraftSourceMutated()
-                }
-            }
-            InternalInputTarget.REPLY_INTENT -> {
-                if (replyIntentBuffer.hasActiveComposing) {
-                    replyIntentBuffer.finishComposing()
-                    syncInternalDisplay(target)
-                }
-            }
-            InternalInputTarget.NONE -> Unit
+        if (target == InternalInputTarget.DRAFT_TRANSLATE && draftBuffer.hasActiveComposing) {
+            draftBuffer.finishComposing()
+            syncInternalDisplay(target)
+            if (triggerSync) onDraftSourceMutated()
         }
     }
 
     private fun syncInternalDisplay(target: InternalInputTarget) {
-        when (target) {
-            InternalInputTarget.DRAFT_TRANSLATE -> {
-                keyboardView?.setInternalText(target, draftBuffer.text, draftBuffer.cursor)
-            }
-            InternalInputTarget.REPLY_INTENT -> {
-                keyboardView?.setInternalText(target, replyIntentBuffer.text, replyIntentBuffer.cursor)
-            }
-            InternalInputTarget.NONE -> Unit
+        if (target == InternalInputTarget.DRAFT_TRANSLATE) {
+            keyboardView?.setInternalText(target, draftBuffer.text, draftBuffer.cursor)
         }
     }
 

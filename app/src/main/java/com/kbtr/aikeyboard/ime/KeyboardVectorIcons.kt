@@ -17,12 +17,10 @@ object KeyboardVectorIcons {
     enum class IconKind {
         APPS_GRID,
         TRANSLATE,
-        CHAT_AI,
         CLIPBOARD,
         GLOBE,
         SETTINGS,
         ONE_HANDED,
-        TEXT_EDIT,
         RESIZE,
         EMOJI,
         THEME,
@@ -31,15 +29,14 @@ object KeyboardVectorIcons {
         OFFLINE_AUTO,
         CHECK,
         CLOSE,
+        BACK,
     }
 
     fun iconForTool(tool: ToolbarToolId): IconKind = when (tool) {
         ToolbarToolId.TRANSLATE -> IconKind.TRANSLATE
-        ToolbarToolId.CHAT_AI -> IconKind.CHAT_AI
         ToolbarToolId.CLIPBOARD -> IconKind.CLIPBOARD
         ToolbarToolId.LANGUAGE_SWITCH -> IconKind.GLOBE
         ToolbarToolId.ONE_HANDED -> IconKind.ONE_HANDED
-        ToolbarToolId.TEXT_EDIT -> IconKind.TEXT_EDIT
         ToolbarToolId.RESIZE -> IconKind.RESIZE
         ToolbarToolId.EMOJI -> IconKind.EMOJI
         ToolbarToolId.THEME -> IconKind.THEME
@@ -111,12 +108,10 @@ object KeyboardVectorIcons {
             when (kind) {
                 IconKind.APPS_GRID -> drawAppsGrid(canvas)
                 IconKind.TRANSLATE -> drawTranslate(canvas)
-                IconKind.CHAT_AI -> drawChatAi(canvas)
                 IconKind.CLIPBOARD -> drawClipboard(canvas)
                 IconKind.GLOBE -> drawGlobe(canvas)
                 IconKind.SETTINGS -> drawSettings(canvas)
                 IconKind.ONE_HANDED -> drawOneHanded(canvas)
-                IconKind.TEXT_EDIT -> drawTextEdit(canvas)
                 IconKind.RESIZE -> drawResize(canvas)
                 IconKind.EMOJI -> drawEmoji(canvas)
                 IconKind.THEME -> drawTheme(canvas)
@@ -125,6 +120,7 @@ object KeyboardVectorIcons {
                 IconKind.OFFLINE_AUTO -> drawOfflineAuto(canvas)
                 IconKind.CHECK -> drawCheck(canvas)
                 IconKind.CLOSE -> drawClose(canvas)
+                IconKind.BACK -> drawBack(canvas)
             }
 
             canvas.restoreToCount(save)
@@ -163,28 +159,6 @@ object KeyboardVectorIcons {
             path.lineTo(19.4f, 19.2f)
             canvas.drawPath(path, strokePaint)
             canvas.drawLine(13.5f, 16.2f, 18.1f, 16.2f, strokePaint)
-        }
-
-        private fun drawChatAi(canvas: Canvas) {
-            strokePaint.strokeWidth = 1.85f
-            path.reset()
-            path.moveTo(6f, 5.2f)
-            path.lineTo(18f, 5.2f)
-            path.quadTo(20f, 5.2f, 20f, 7.2f)
-            path.lineTo(20f, 14.2f)
-            path.quadTo(20f, 16.2f, 18f, 16.2f)
-            path.lineTo(10.2f, 16.2f)
-            path.lineTo(6.2f, 19.6f)
-            path.lineTo(6.2f, 16.2f)
-            path.lineTo(6f, 16.2f)
-            path.quadTo(4f, 16.2f, 4f, 14.2f)
-            path.lineTo(4f, 7.2f)
-            path.quadTo(4f, 5.2f, 6f, 5.2f)
-            path.close()
-            canvas.drawPath(path, strokePaint)
-
-            // 4-point AI sparkle inside bubble
-            drawSparkle(canvas, cx = 12f, cy = 10.7f, outerR = 3.2f, innerR = 1.05f)
         }
 
         private fun drawClipboard(canvas: Canvas) {
@@ -253,28 +227,6 @@ object KeyboardVectorIcons {
             path.lineTo(6.9f, 14.6f)
             path.lineTo(8.5f, 16.6f)
             canvas.drawPath(path, strokePaint)
-        }
-
-        private fun drawTextEdit(canvas: Canvas) {
-            strokePaint.strokeWidth = 1.85f
-            // I-beam cursor
-            canvas.drawLine(12f, 5.2f, 12f, 18.8f, strokePaint)
-            canvas.drawLine(9.5f, 5.2f, 14.5f, 5.2f, strokePaint)
-            canvas.drawLine(9.5f, 18.8f, 14.5f, 18.8f, strokePaint)
-            // Left triangle arrow
-            path.reset()
-            path.moveTo(7.8f, 9.4f)
-            path.lineTo(4.4f, 12.0f)
-            path.lineTo(7.8f, 14.6f)
-            path.close()
-            canvas.drawPath(path, fillPaint)
-            // Right triangle arrow
-            path.reset()
-            path.moveTo(16.2f, 9.4f)
-            path.lineTo(19.6f, 12.0f)
-            path.lineTo(16.2f, 14.6f)
-            path.close()
-            canvas.drawPath(path, fillPaint)
         }
 
         private fun drawResize(canvas: Canvas) {
@@ -386,6 +338,16 @@ object KeyboardVectorIcons {
             strokePaint.strokeWidth = 2.2f
             canvas.drawLine(6.2f, 6.2f, 17.8f, 17.8f, strokePaint)
             canvas.drawLine(17.8f, 6.2f, 6.2f, 17.8f, strokePaint)
+        }
+
+        private fun drawBack(canvas: Canvas) {
+            strokePaint.strokeWidth = 2.1f
+            canvas.drawLine(19.0f, 12.0f, 5.5f, 12.0f, strokePaint)
+            path.reset()
+            path.moveTo(11.5f, 6.2f)
+            path.lineTo(5.5f, 12.0f)
+            path.lineTo(11.5f, 17.8f)
+            canvas.drawPath(path, strokePaint)
         }
 
         private fun drawSparkle(

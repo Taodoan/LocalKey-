@@ -1,14 +1,11 @@
 package com.kbtr.aikeyboard.ai
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import com.kbtr.aikeyboard.context.ScreenChatMessage
 import com.kbtr.aikeyboard.data.AppPreferences
 import com.kbtr.aikeyboard.data.EngineMode
 import com.kbtr.aikeyboard.data.KbtrSettings
-import com.kbtr.aikeyboard.data.OnlineProvider
 
 class AiCoordinator private constructor(context: Context) {
 
@@ -19,7 +16,6 @@ class AiCoordinator private constructor(context: Context) {
 
     suspend fun translateOutgoing(
         draft: String,
-        chatContext: List<ScreenChatMessage>,
         onPartialText: ((String) -> Unit)? = null,
     ): Result<AiResponse> {
         val settings = prefs.settings.value
@@ -28,27 +24,101 @@ class AiCoordinator private constructor(context: Context) {
             customLanguage = settings.customLanguage,
             fallbackCode = settings.fallbackTargetLanguage,
         )
-        val maxTokensOffline = (draft.length * 2 + 24).coerceIn(48, 128)
+        val effectiveCtx = OfflineTranslationPolicy.computeRequiredContextSize(
+            draft = draft,
+            configuredContextSize = settings.offlineContextSize,
+        )
+        val effectiveSettings = if (effectiveCtx != settings.offlineContextSize) {
+            settings.copy(offlineContextSize = effectiveCtx)
+        } else {
+            settings
+        }
+        val maxTokensOffline = OfflineTranslationPolicy.computeMaxPredictTokens(draft, effectiveCtx)
+        val maxTokensOnline = (draft.length * 3 + 128).coerceIn(256, 1536)
+        val onlineTemperature = OfflineTranslationPolicy.resolveOnlineTemperature(settings.targetLanguage)
+        val offlineSampling = OfflineTranslationPolicy.resolveOfflineSampling(settings.targetLanguage)
+
         return runWithRouting(
-            settings = settings,
+            settings = effectiveSettings,
+            draft = draft,
             promptFactory = { isQwen3Offline, isOffline ->
                 PromptBuilder.buildOutgoingTranslatePrompt(
                     draft = draft,
                     targetLangPrompt = targetLangPrompt,
-                    tone = settings.tone,
-                    chatContext = chatContext,
-                    personaNote = settings.personaNote,
+                    tone = effectiveSettings.tone,
+                    personaNote = effectiveSettings.personaNote,
                     isQwen3Offline = isQwen3Offline,
                     isCompactOffline = isOffline,
+                    targetLanguageCode = settings.targetLanguage,
                 )
             },
             maxTokensOffline = maxTokensOffline,
-            temperatureOffline = 0.0,
-            stopOnDoubleNewlineOffline = true,
+            maxTokensOnline = maxTokensOnline,
+            temperatureOnline = onlineTemperature,
+            samplingOffline = offlineSampling,
+            stopOnDoubleNewlineOffline = false,
+            targetLanguageCode = settings.targetLanguage,
             onPartialTextOffline = onPartialText,
         ).map { resp ->
-            resp.copy(text = PromptBuilder.cleanLlmOutput(resp.text, stripWrappingQuotes = true))
+            resp.copy(
+                text = PromptBuilder.cleanLlmOutput(
+                    raw = resp.text,
+                    stripWrappingQuotes = true,
+                    targetLanguageCode = settings.targetLanguage,
+                ),
+            )
         }
+    }
+
+    fun switchOfflineProfile(profile: OfflineModelProfile): StoredGgufModel? {
+        val settings = prefs.settings.value
+        val available = OfflineModelStorage.listAvailableModels(appContext, settings.offlineModelTreeUri)
+        val target = OfflineTranslationPolicy.selectModelForProfile(available, profile) ?: return null
+        if (!OfflineModelStorage.matchesActiveModelPath(settings.activeOfflineModelPath, target.uriString)) {
+            if (profile == OfflineModelProfile.GAMING_LOW_RAM) {
+                offlineEngine.releaseAsync()
+            }
+            prefs.setActiveOfflineModel(target.uriString, target.name)
+        }
+        return target
+    }
+
+    fun cycleOfflineProfile(): Pair<OfflineModelProfile, StoredGgufModel>? {
+        val settings = prefs.settings.value
+        val available = OfflineModelStorage.listAvailableModels(appContext, settings.offlineModelTreeUri)
+        val qualityModel = OfflineTranslationPolicy.selectModelForProfile(available, OfflineModelProfile.QUALITY_CHAT)
+        val gamingModel = OfflineTranslationPolicy.selectModelForProfile(available, OfflineModelProfile.GAMING_LOW_RAM)
+        val currentProfile = OfflineTranslationPolicy.detectActiveProfile(settings.activeOfflineModelName)
+
+        val candidates = listOf(
+            OfflineModelProfile.GAMING_LOW_RAM to gamingModel,
+            OfflineModelProfile.QUALITY_CHAT to qualityModel,
+        ).filter { it.second != null }
+
+        if (candidates.isEmpty()) return null
+        val next = when (currentProfile) {
+            OfflineModelProfile.QUALITY_CHAT ->
+                if (gamingModel != null && gamingModel.uriString != settings.activeOfflineModelPath) {
+                    OfflineModelProfile.GAMING_LOW_RAM to gamingModel
+                } else {
+                    null
+                }
+            OfflineModelProfile.GAMING_LOW_RAM ->
+                if (qualityModel != null && qualityModel.uriString != settings.activeOfflineModelPath) {
+                    OfflineModelProfile.QUALITY_CHAT to qualityModel
+                } else {
+                    null
+                }
+            null -> candidates.firstOrNull { it.second?.uriString != settings.activeOfflineModelPath }
+        } ?: return null
+
+        val (targetProfile, targetModel) = next
+        val resolvedModel = targetModel ?: return null
+        if (targetProfile == OfflineModelProfile.GAMING_LOW_RAM) {
+            offlineEngine.releaseAsync()
+        }
+        prefs.setActiveOfflineModel(resolvedModel.uriString, resolvedModel.name)
+        return targetProfile to resolvedModel
     }
 
     fun prewarmOfflineIfNeeded() {
@@ -69,184 +139,139 @@ class AiCoordinator private constructor(context: Context) {
         offlineEngine.cancelActiveGeneration()
     }
 
-    suspend fun translateScreenChat(
-        messages: List<ScreenChatMessage>,
-    ): Result<IncomingChatResult> {
-        if (messages.isEmpty()) {
-            return Result.failure(IllegalStateException("Không có tin nhắn nào để dịch"))
-        }
-        val settings = prefs.settings.value
-        val readingLangPrompt = LanguageCatalog.resolvePromptName(
-            code = settings.readingLanguage,
-            customLanguage = "",
-            fallbackCode = "vi",
-        )
-        return runWithRouting(
-            settings = settings,
-            promptFactory = { isQwen3Offline, _ ->
-                PromptBuilder.buildIncomingChatTranslatePrompt(
-                    messages = messages,
-                    readingLangPrompt = readingLangPrompt,
-                    personaNote = settings.personaNote,
-                    isQwen3Offline = isQwen3Offline,
+    private suspend fun runOfflineWithTinyFallback(
+        settings: KbtrSettings,
+        draft: String,
+        promptFactory: (isQwen3Offline: Boolean, isOffline: Boolean) -> PromptPair,
+        maxTokensOffline: Int,
+        maxTokensOnline: Int,
+        temperatureOnline: Double,
+        samplingOffline: OfflineSamplingConfig,
+        stopOnDoubleNewlineOffline: Boolean,
+        targetLanguageCode: String,
+        onPartialTextOffline: ((String) -> Unit)?,
+        allowOnlineFallback: Boolean,
+    ): Result<AiResponse> {
+        var targetSettings = settings
+        if (OfflineTranslationPolicy.isTiny06BModel(settings.activeOfflineModelName) &&
+            OfflineTranslationPolicy.isLongDraftForTinyModel(draft)
+        ) {
+            val available = OfflineModelStorage.listAvailableModels(appContext, settings.offlineModelTreeUri)
+            val larger = OfflineTranslationPolicy.selectBestLargerFallbackModel(
+                availableModels = available,
+                currentPath = settings.activeOfflineModelPath,
+            )
+            if (larger != null) {
+                targetSettings = settings.copy(
+                    activeOfflineModelPath = larger.uriString,
+                    activeOfflineModelName = larger.name,
                 )
-            },
-            maxTokensOffline = 512,
-            temperatureOffline = 0.0,
-        ).map { resp ->
-            val (lang, items) = PromptBuilder.parseIncomingTranslations(resp.text, messages)
-            IncomingChatResult(
-                detectedLanguage = lang,
-                items = items,
-                engineLabel = resp.engineLabel,
-                latencyMs = resp.latencyMs,
-            )
-        }
-    }
-
-    suspend fun translateScreenBitmap(bitmap: Bitmap): Result<IncomingChatResult> {
-        val settings = prefs.settings.value
-        val readingLangPrompt = LanguageCatalog.resolvePromptName(
-            code = settings.readingLanguage,
-            customLanguage = "",
-            fallbackCode = "vi",
-        )
-
-        // Direct multimodal Vision translation when Gemini API key is ready and online
-        val canUseGeminiVision = (settings.engineMode == EngineMode.ONLINE || settings.engineMode == EngineMode.HYBRID) &&
-            isNetworkAvailable() &&
-            settings.geminiApiKey.isNotBlank() &&
-            settings.onlineProvider == OnlineProvider.GEMINI
-
-        if (canUseGeminiVision) {
-            val prompt = PromptBuilder.buildScreenVisionTranslatePrompt(
-                readingLangPrompt = readingLangPrompt,
-                personaNote = settings.personaNote,
-            )
-            val visionRes = onlineEngine.generateWithImageGemini(settings, prompt, bitmap)
-            if (visionRes.isSuccess) {
-                val ai = visionRes.getOrThrow()
-                val (lang, items) = PromptBuilder.parseVisionTranslations(ai.text)
-                if (items.isNotEmpty()) {
-                    return Result.success(
-                        IncomingChatResult(
-                            detectedLanguage = lang,
-                            items = items,
-                            engineLabel = ai.engineLabel,
-                            latencyMs = ai.latencyMs,
-                        ),
-                    )
-                }
+            } else if (allowOnlineFallback && settings.hasOnlineApiKey() && isNetworkAvailable()) {
+                return onlineEngine.generate(
+                    settings = settings,
+                    prompt = promptFactory(false, false),
+                    temperature = temperatureOnline,
+                    maxTokens = maxTokensOnline,
+                )
             }
         }
-
-        // Fallback: On-device ML Kit OCR -> text translation via routed AI engine (works 100% offline too!)
-        val ocrMsgs = offlineEngine.recognizeScreenChatFromBitmap(bitmap)
-            .getOrElse { return Result.failure(it) }
-        if (ocrMsgs.isEmpty()) {
-            return Result.failure(IllegalStateException("Không nhận diện được chữ nào trên màn hình"))
-        }
-        return translateScreenChat(ocrMsgs)
-    }
-
-    suspend fun generateSmartReplies(
-        messages: List<ScreenChatMessage>,
-        userIntent: String,
-    ): Result<SmartRepliesResult> {
-        val settings = prefs.settings.value
-        val targetLangPrompt = LanguageCatalog.resolvePromptName(
-            code = settings.targetLanguage,
-            customLanguage = settings.customLanguage,
-            fallbackCode = settings.fallbackTargetLanguage,
+        val isQwen3Offline = OfflineLlamaEngine.isQwen3ModelName(targetSettings.activeOfflineModelName)
+        return offlineEngine.generate(
+            settings = targetSettings,
+            prompt = promptFactory(isQwen3Offline, true),
+            temperature = samplingOffline.temperature,
+            maxTokens = maxTokensOffline,
+            stopOnDoubleNewline = stopOnDoubleNewlineOffline,
+            sampling = samplingOffline,
+            targetLanguageCode = targetLanguageCode,
+            onPartialText = onPartialTextOffline,
         )
-        val readingLangPrompt = LanguageCatalog.resolvePromptName(
-            code = settings.readingLanguage,
-            customLanguage = "",
-            fallbackCode = "vi",
-        )
-        return runWithRouting(
-            settings = settings,
-            promptFactory = { isQwen3Offline, _ ->
-                PromptBuilder.buildSmartRepliesPrompt(
-                    messages = messages,
-                    userIntent = userIntent,
-                    targetLangPrompt = targetLangPrompt,
-                    readingLangPrompt = readingLangPrompt,
-                    tone = settings.tone,
-                    personaNote = settings.personaNote,
-                    isQwen3Offline = isQwen3Offline,
-                )
-            },
-            maxTokensOffline = 320,
-            temperatureOffline = 0.35,
-        ).map { resp ->
-            val replies = PromptBuilder.parseSmartReplies(resp.text)
-            SmartRepliesResult(
-                replies = replies,
-                engineLabel = resp.engineLabel,
-                latencyMs = resp.latencyMs,
-            )
-        }
     }
 
     private suspend fun runWithRouting(
         settings: KbtrSettings,
+        draft: String,
         promptFactory: (isQwen3Offline: Boolean, isOffline: Boolean) -> PromptPair,
         maxTokensOffline: Int,
-        temperatureOffline: Double = 0.0,
+        maxTokensOnline: Int = 512,
+        temperatureOnline: Double = 0.3,
+        samplingOffline: OfflineSamplingConfig = OfflineSamplingConfig(temperature = 0.0),
         stopOnDoubleNewlineOffline: Boolean = false,
+        targetLanguageCode: String = "",
         onPartialTextOffline: ((String) -> Unit)? = null,
     ): Result<AiResponse> {
-        val lowerModel = settings.activeOfflineModelName.lowercase()
-        val isQwen3Offline = OfflineLlamaEngine.isQwen3ModelName(lowerModel)
-
         return when (settings.engineMode) {
             EngineMode.ONLINE -> {
                 if (!settings.hasOnlineApiKey()) {
                     Result.failure(IllegalStateException("Chưa nhập API Key (${settings.onlineProvider.label}). Vào mục AI Online & Chế độ dịch để thiết lập."))
                 } else {
-                    onlineEngine.generate(settings, promptFactory(false, false))
+                    onlineEngine.generate(
+                        settings = settings,
+                        prompt = promptFactory(false, false),
+                        temperature = temperatureOnline,
+                        maxTokens = maxTokensOnline,
+                    )
                 }
             }
             EngineMode.OFFLINE -> {
                 if (!settings.hasOfflineModel()) {
                     Result.failure(IllegalStateException("Chưa có model GGUF Offline. Vào mục Model Local (Offline GGUF) để tải hoặc chọn file."))
                 } else {
-                    offlineEngine.generate(
+                    runOfflineWithTinyFallback(
                         settings = settings,
-                        prompt = promptFactory(isQwen3Offline, true),
-                        temperature = temperatureOffline,
-                        maxTokens = maxTokensOffline,
-                        stopOnDoubleNewline = stopOnDoubleNewlineOffline,
-                        onPartialText = onPartialTextOffline,
+                        draft = draft,
+                        promptFactory = promptFactory,
+                        maxTokensOffline = maxTokensOffline,
+                        maxTokensOnline = maxTokensOnline,
+                        temperatureOnline = temperatureOnline,
+                        samplingOffline = samplingOffline,
+                        stopOnDoubleNewlineOffline = stopOnDoubleNewlineOffline,
+                        targetLanguageCode = targetLanguageCode,
+                        onPartialTextOffline = onPartialTextOffline,
+                        allowOnlineFallback = false,
                     )
                 }
             }
             EngineMode.HYBRID -> {
                 val onlineReady = settings.hasOnlineApiKey() && isNetworkAvailable()
                 if (onlineReady) {
-                    val onlineRes = onlineEngine.generate(settings, promptFactory(false, false))
+                    val onlineRes = onlineEngine.generate(
+                        settings = settings,
+                        prompt = promptFactory(false, false),
+                        temperature = temperatureOnline,
+                        maxTokens = maxTokensOnline,
+                    )
                     if (onlineRes.isSuccess) return onlineRes
                     if (settings.hasOfflineModel()) {
-                        return offlineEngine.generate(
+                        return runOfflineWithTinyFallback(
                             settings = settings,
-                            prompt = promptFactory(isQwen3Offline, true),
-                            temperature = temperatureOffline,
-                            maxTokens = maxTokensOffline,
-                            stopOnDoubleNewline = stopOnDoubleNewlineOffline,
-                            onPartialText = onPartialTextOffline,
+                            draft = draft,
+                            promptFactory = promptFactory,
+                            maxTokensOffline = maxTokensOffline,
+                            maxTokensOnline = maxTokensOnline,
+                            temperatureOnline = temperatureOnline,
+                            samplingOffline = samplingOffline,
+                            stopOnDoubleNewlineOffline = stopOnDoubleNewlineOffline,
+                            targetLanguageCode = targetLanguageCode,
+                            onPartialTextOffline = onPartialTextOffline,
+                            allowOnlineFallback = false,
                         )
                     }
                     return onlineRes
                 }
                 if (settings.hasOfflineModel()) {
-                    return offlineEngine.generate(
+                    return runOfflineWithTinyFallback(
                         settings = settings,
-                        prompt = promptFactory(isQwen3Offline, true),
-                        temperature = temperatureOffline,
-                        maxTokens = maxTokensOffline,
-                        stopOnDoubleNewline = stopOnDoubleNewlineOffline,
-                        onPartialText = onPartialTextOffline,
+                        draft = draft,
+                        promptFactory = promptFactory,
+                        maxTokensOffline = maxTokensOffline,
+                        maxTokensOnline = maxTokensOnline,
+                        temperatureOnline = temperatureOnline,
+                        samplingOffline = samplingOffline,
+                        stopOnDoubleNewlineOffline = stopOnDoubleNewlineOffline,
+                        targetLanguageCode = targetLanguageCode,
+                        onPartialTextOffline = onPartialTextOffline,
+                        allowOnlineFallback = true,
                     )
                 }
                 if (!settings.hasOnlineApiKey()) {

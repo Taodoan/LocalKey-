@@ -177,4 +177,28 @@ class LiveTranslateSyncControllerTest {
         assertEquals("", clearPatch.insertText)
         assertNull(c.onPartialTranslation(seq1, src1, "I'm going"))
     }
+
+    @Test
+    fun detachedSegmentStartsFreshWithoutDeletingPreviousHostText() {
+        val c = LiveTranslateSyncController()
+        c.onSourceTextChanged("hallo", autoSyncEnabled = true)
+        val (seq1, src1) = c.beginTranslationRequest()!!
+        val firstPatch = c.onTranslationSucceeded(seq1, src1, "哈喽")
+        assertNotNull(firstPatch)
+        assertEquals("哈喽", c.lastSyncedTranslation)
+
+        // User taps directly in host chat box -> detach completed segment
+        c.onExternalHostCleared()
+        assertEquals("", c.sourceText)
+        assertEquals("", c.lastSyncedTranslation)
+        assertFalse(c.isSynced)
+
+        // Returning to Translate bar and typing a new draft inserts fresh text without deleting "哈喽"
+        c.onSourceTextChanged("tốt", autoSyncEnabled = true)
+        val (seq2, src2) = c.beginTranslationRequest()!!
+        val nextPatch = c.onTranslationSucceeded(seq2, src2, "好")
+        assertNotNull(nextPatch)
+        assertEquals("", nextPatch!!.deleteExpectedSuffix)
+        assertEquals("好", nextPatch.insertText)
+    }
 }

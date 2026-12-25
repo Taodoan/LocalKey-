@@ -1,7 +1,5 @@
 package com.kbtr.aikeyboard.ai
 
-import android.graphics.Bitmap
-import android.util.Base64
 import com.kbtr.aikeyboard.data.KbtrSettings
 import com.kbtr.aikeyboard.data.OnlineProvider
 import kotlinx.coroutines.Dispatchers
@@ -19,7 +17,6 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import java.io.ByteArrayOutputStream
 import java.util.concurrent.TimeUnit
 
 class OnlineLlmEngine {
@@ -56,7 +53,6 @@ class OnlineLlmEngine {
                     prompt = prompt,
                     temperature = temperature,
                     maxTokens = maxTokens,
-                    jpegBase64 = null,
                 )
                 else -> {
                     val baseUrl = if (provider == OnlineProvider.CUSTOM) {
@@ -83,64 +79,16 @@ class OnlineLlmEngine {
         }
     }
 
-    suspend fun generateWithImageGemini(
-        settings: KbtrSettings,
-        prompt: PromptPair,
-        bitmap: Bitmap,
-    ): Result<AiResponse> = withContext(Dispatchers.IO) {
-        val apiKey = settings.geminiApiKey
-        if (apiKey.isBlank()) {
-            return@withContext Result.failure(IllegalStateException("Cần API Key Gemini để dịch trực tiếp bằng ảnh"))
-        }
-        val model = settings.geminiModel.ifBlank { OnlineProvider.GEMINI.defaultModel }
-        val started = System.currentTimeMillis()
-        runCatching {
-            val scaled = scaleDownBitmap(bitmap, 1080)
-            val baos = ByteArrayOutputStream()
-            scaled.compress(Bitmap.CompressFormat.JPEG, 78, baos)
-            if (scaled !== bitmap) scaled.recycle()
-            val b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
-
-            val text = callGemini(
-                apiKey = apiKey,
-                model = model,
-                prompt = prompt,
-                temperature = 0.2,
-                maxTokens = 800,
-                jpegBase64 = b64,
-            )
-            AiResponse(
-                text = text,
-                engineLabel = "Gemini Vision ($model)",
-                latencyMs = System.currentTimeMillis() - started,
-            )
-        }
-    }
-
     private fun callGemini(
         apiKey: String,
         model: String,
         prompt: PromptPair,
         temperature: Double,
         maxTokens: Int,
-        jpegBase64: String?,
     ): String {
         val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey"
         val userParts = buildJsonArray {
             add(buildJsonObject { put("text", prompt.userPrompt) })
-            if (jpegBase64 != null) {
-                add(
-                    buildJsonObject {
-                        put(
-                            "inline_data",
-                            buildJsonObject {
-                                put("mime_type", "image/jpeg")
-                                put("data", jpegBase64)
-                            },
-                        )
-                    },
-                )
-            }
         }
         val bodyObj = buildJsonObject {
             put(
@@ -271,16 +219,5 @@ class OnlineLlmEngine {
             val errObj = root["error"]?.jsonObject
             errObj?.get("message")?.jsonPrimitive?.contentOrNull
         }.getOrNull() ?: rawBody.take(180).takeIf { it.isNotBlank() }
-    }
-
-    private fun scaleDownBitmap(src: Bitmap, maxDim: Int): Bitmap {
-        val w = src.width
-        val h = src.height
-        val longest = maxOf(w, h)
-        if (longest <= maxDim) return src
-        val ratio = maxDim.toFloat() / longest
-        val nw = (w * ratio).toInt().coerceAtLeast(1)
-        val nh = (h * ratio).toInt().coerceAtLeast(1)
-        return Bitmap.createScaledBitmap(src, nw, nh, true)
     }
 }

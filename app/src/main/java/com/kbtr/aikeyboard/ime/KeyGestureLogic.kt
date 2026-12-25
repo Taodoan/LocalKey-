@@ -6,11 +6,9 @@ import kotlin.math.abs
 
 enum class ToolbarToolId(val id: String, val titleVi: String) {
     TRANSLATE("translate", "Dịch AI"),
-    CHAT_AI("chat_ai", "Chat AI"),
     CLIPBOARD("clipboard", "Nhớ tạm"),
     LANGUAGE_SWITCH("language", "Ngôn ngữ"),
     ONE_HANDED("one_handed", "Một tay"),
-    TEXT_EDIT("text_edit", "Sửa văn bản"),
     RESIZE("resize", "Đổi cỡ phím"),
     EMOJI("emoji", "Cảm xúc"),
     THEME("theme", "Giao diện"),
@@ -25,21 +23,6 @@ enum class ToolbarToolId(val id: String, val titleVi: String) {
     }
 }
 
-enum class TextEditAction {
-    MOVE_LEFT,
-    MOVE_RIGHT,
-    MOVE_UP,
-    MOVE_DOWN,
-    MOVE_LINE_START,
-    MOVE_LINE_END,
-    TOGGLE_SELECTION,
-    SELECT_ALL,
-    CUT,
-    COPY,
-    PASTE,
-    BACKSPACE,
-}
-
 enum class CommaPopupOption {
     OPEN_SETTINGS,
     TOGGLE_ONE_HANDED,
@@ -51,8 +34,8 @@ object ToolbarCustomizationPolicy {
 
     val DEFAULT_PINNED: List<ToolbarToolId> = listOf(
         ToolbarToolId.TRANSLATE,
-        ToolbarToolId.CHAT_AI,
         ToolbarToolId.CLIPBOARD,
+        ToolbarToolId.THEME,
         ToolbarToolId.LANGUAGE_SWITCH,
     )
 
@@ -242,16 +225,18 @@ object KeyGestureLogic {
         rowCount: Int,
         colCount: Int,
         cancelMarginPx: Float,
+        bottomMarginPx: Float = cancelMarginPx,
     ): Pair<Int, Int>? {
         if (rowCount <= 0 || colCount <= 0) return null
         val width = popupRectRight - popupRectLeft
         val height = popupRectBottom - popupRectTop
         if (width <= 0f || height <= 0f) return null
         val margin = cancelMarginPx.coerceAtLeast(0f)
+        val bottomMargin = bottomMarginPx.coerceAtLeast(margin)
         if (fingerX < popupRectLeft - margin ||
             fingerX > popupRectRight + margin ||
             fingerY < popupRectTop - margin ||
-            fingerY > popupRectBottom + margin
+            fingerY > popupRectBottom + bottomMargin
         ) {
             return null
         }
@@ -418,5 +403,84 @@ object InputShortcutHelper {
         enabled: Boolean,
     ): Boolean {
         return enabled && isSymbolsLayer && ch == '\''
+    }
+}
+
+object EnterKeyPolicy {
+    // Matches Android EditorInfo constants directly so policy stays 100% pure-Kotlin JVM-testable.
+    const val FLAG_NO_ENTER_ACTION = 0x40000000
+    const val IME_MASK_ACTION = 0x000000FF
+    const val ACTION_UNSPECIFIED = 0
+    const val ACTION_NONE = 1
+    const val ACTION_GO = 2
+    const val ACTION_SEARCH = 3
+    const val ACTION_SEND = 4
+    const val ACTION_NEXT = 5
+    const val ACTION_DONE = 6
+    const val ACTION_PREVIOUS = 7
+
+    data class EnterKeyVisualSpec(
+        val primaryLabel: String,
+        val restingUseGreen: Boolean,
+        val showNewlineCornerHint: Boolean,
+        val enableLongPressNewline: Boolean,
+        val tapInsertsNewline: Boolean,
+    )
+
+    fun hasExecutableImeAction(imeOptions: Int): Boolean {
+        if ((imeOptions and FLAG_NO_ENTER_ACTION) != 0) return false
+        val action = imeOptions and IME_MASK_ACTION
+        return action in ACTION_GO..ACTION_PREVIOUS
+    }
+
+    fun resolveHostActionLabel(imeOptions: Int): String {
+        if (!hasExecutableImeAction(imeOptions)) return "↵"
+        return when (imeOptions and IME_MASK_ACTION) {
+            ACTION_SEND -> "Gửi"
+            ACTION_SEARCH -> "Tìm"
+            ACTION_DONE -> "Xong"
+            ACTION_GO -> "Đi"
+            ACTION_NEXT -> "Tiếp"
+            ACTION_PREVIOUS -> "Trước"
+            else -> "↵"
+        }
+    }
+
+    fun resolveVisualSpec(
+        imeOptions: Int,
+        shiftState: ShiftState,
+        activeInternalTarget: InternalInputTarget,
+        liveSyncState: LiveSyncVisualState,
+    ): EnterKeyVisualSpec {
+        val (baseLabel, baseGreen) = if (activeInternalTarget == InternalInputTarget.DRAFT_TRANSLATE) {
+            when (liveSyncState) {
+                LiveSyncVisualState.TYPING_WAIT,
+                LiveSyncVisualState.DIRTY_MANUAL,
+                LiveSyncVisualState.ERROR,
+                -> "Dịch" to false
+                LiveSyncVisualState.SYNCED -> "Gửi" to true
+                else -> resolveHostActionLabel(imeOptions) to false
+            }
+        } else {
+            resolveHostActionLabel(imeOptions) to false
+        }
+
+        if (baseLabel == "↵" || shiftState != ShiftState.OFF) {
+            return EnterKeyVisualSpec(
+                primaryLabel = "↵",
+                restingUseGreen = false,
+                showNewlineCornerHint = false,
+                enableLongPressNewline = false,
+                tapInsertsNewline = true,
+            )
+        }
+
+        return EnterKeyVisualSpec(
+            primaryLabel = baseLabel,
+            restingUseGreen = baseGreen,
+            showNewlineCornerHint = true,
+            enableLongPressNewline = true,
+            tapInsertsNewline = false,
+        )
     }
 }

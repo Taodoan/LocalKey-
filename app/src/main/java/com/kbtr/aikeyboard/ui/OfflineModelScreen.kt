@@ -51,12 +51,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.kbtr.aikeyboard.ai.AiCoordinator
 import com.kbtr.aikeyboard.ai.GgufModelPreset
 import com.kbtr.aikeyboard.ai.HuggingFaceModelDownloader
 import com.kbtr.aikeyboard.ai.ModelLoadState
 import com.kbtr.aikeyboard.ai.OfflineLlamaEngine
+import com.kbtr.aikeyboard.ai.OfflineModelProfile
 import com.kbtr.aikeyboard.ai.OfflineModelStorage
 import com.kbtr.aikeyboard.ai.OfflineStorageKind
+import com.kbtr.aikeyboard.ai.OfflineTranslationPolicy
 import com.kbtr.aikeyboard.ai.PromptBuilder
 import com.kbtr.aikeyboard.ai.StoredGgufModel
 import com.kbtr.aikeyboard.ai.TranslationTone
@@ -71,6 +74,7 @@ import java.util.Locale
 fun OfflineModelScreen() {
     val context = LocalContext.current
     val prefs = remember { AppPreferences.getInstance(context) }
+    val coordinator = remember { AiCoordinator.getInstance(context) }
     val engine = remember { OfflineLlamaEngine.getInstance(context) }
     val settings by prefs.settings.collectAsState()
     val downloadState by HuggingFaceModelDownloader.state.collectAsState()
@@ -301,6 +305,51 @@ fun OfflineModelScreen() {
                     }
                 }
 
+                val qualityProfileModel = remember(availableModels) {
+                    OfflineTranslationPolicy.selectModelForProfile(availableModels, OfflineModelProfile.QUALITY_CHAT)
+                }
+                val gamingProfileModel = remember(availableModels) {
+                    OfflineTranslationPolicy.selectModelForProfile(availableModels, OfflineModelProfile.GAMING_LOW_RAM)
+                }
+                val activeProfile = remember(settings.activeOfflineModelName) {
+                    OfflineTranslationPolicy.detectActiveProfile(settings.activeOfflineModelName)
+                }
+                if (qualityProfileModel != null || gamingProfileModel != null) {
+                    Text(
+                        "Chế độ Profile nhanh:",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (qualityProfileModel != null) {
+                            item {
+                                FilterChip(
+                                    selected = activeProfile == OfflineModelProfile.QUALITY_CHAT &&
+                                        OfflineModelStorage.matchesActiveModelPath(settings.activeOfflineModelPath, qualityProfileModel.uriString),
+                                    onClick = {
+                                        coordinator.switchOfflineProfile(OfflineModelProfile.QUALITY_CHAT)
+                                        refreshTick++
+                                    },
+                                    label = { Text(OfflineModelProfile.QUALITY_CHAT.labelVi) },
+                                )
+                            }
+                        }
+                        if (gamingProfileModel != null) {
+                            item {
+                                FilterChip(
+                                    selected = activeProfile == OfflineModelProfile.GAMING_LOW_RAM &&
+                                        OfflineModelStorage.matchesActiveModelPath(settings.activeOfflineModelPath, gamingProfileModel.uriString),
+                                    onClick = {
+                                        coordinator.switchOfflineProfile(OfflineModelProfile.GAMING_LOW_RAM)
+                                        refreshTick++
+                                    },
+                                    label = { Text(OfflineModelProfile.GAMING_LOW_RAM.labelVi) },
+                                )
+                            }
+                        }
+                    }
+                }
+
                 HorizontalDivider()
 
                 OfflineSwitchRow(
@@ -370,7 +419,6 @@ fun OfflineModelScreen() {
                                 draft = "ko ranh dau, de mai nha",
                                 targetLangPrompt = "English",
                                 tone = TranslationTone.NATURAL_CHAT,
-                                chatContext = emptyList(),
                                 personaNote = "",
                                 isQwen3Offline = OfflineLlamaEngine.isQwen3ModelName(settings.activeOfflineModelName),
                                 isCompactOffline = true,
@@ -379,8 +427,8 @@ fun OfflineModelScreen() {
                                 settings = settings,
                                 prompt = prompt,
                                 temperature = 0.0,
-                                maxTokens = 64,
-                                stopOnDoubleNewline = true,
+                                maxTokens = 512,
+                                stopOnDoubleNewline = false,
                             )
                             benchmarking = false
                             benchOutput = res.fold(

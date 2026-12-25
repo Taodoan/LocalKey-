@@ -3,8 +3,12 @@ package com.kbtr.aikeyboard
 import com.kbtr.aikeyboard.ai.ModelLoadState
 import com.kbtr.aikeyboard.data.EngineMode
 import com.kbtr.aikeyboard.ime.EditableTelexBuffer
+import com.kbtr.aikeyboard.ime.EnterKeyPolicy
 import com.kbtr.aikeyboard.ime.InputShortcutHelper
+import com.kbtr.aikeyboard.ime.InternalInputTarget
 import com.kbtr.aikeyboard.ime.KeyGestureLogic
+import com.kbtr.aikeyboard.ime.LiveSyncVisualState
+import com.kbtr.aikeyboard.ime.ShiftState
 import com.kbtr.aikeyboard.ime.ToolbarAndCommaPolicy
 import com.kbtr.aikeyboard.ime.ToolbarCustomizationPolicy
 import com.kbtr.aikeyboard.ime.ToolbarToolId
@@ -433,8 +437,8 @@ class KeyGestureAndShortcutTest {
         assertEquals(
             listOf(
                 ToolbarToolId.TRANSLATE,
-                ToolbarToolId.CHAT_AI,
                 ToolbarToolId.CLIPBOARD,
+                ToolbarToolId.THEME,
                 ToolbarToolId.LANGUAGE_SWITCH,
             ),
             defaults,
@@ -445,14 +449,20 @@ class KeyGestureAndShortcutTest {
 
         // Encode / decode roundtrip
         val custom = listOf(
-            ToolbarToolId.TEXT_EDIT,
             ToolbarToolId.ONE_HANDED,
             ToolbarToolId.RESIZE,
             ToolbarToolId.EMOJI,
+            ToolbarToolId.NUMBER_ROW,
         )
         val encoded = ToolbarCustomizationPolicy.encodePinned(custom)
-        assertEquals("text_edit,one_handed,resize,emoji", encoded)
+        assertEquals("one_handed,resize,emoji,number_row", encoded)
         assertEquals(custom, ToolbarCustomizationPolicy.decodePinned(encoded))
+
+        // Legacy removed tool IDs (chat_ai, text_edit) are safely dropped during decode
+        assertEquals(
+            listOf(ToolbarToolId.TRANSLATE, ToolbarToolId.CLIPBOARD),
+            ToolbarCustomizationPolicy.decodePinned("translate,chat_ai,text_edit,clipboard"),
+        )
 
         // Corrupt, blank, duplicate, and oversized recovery
         assertEquals(defaults, ToolbarCustomizationPolicy.decodePinned(null))
@@ -463,15 +473,16 @@ class KeyGestureAndShortcutTest {
             ToolbarCustomizationPolicy.decodePinned("translate, bad, translate, resize, emoji, theme, settings"),
         )
 
-        // Grid tools & pagination exclude pinned items
+        // Grid tools & pagination exclude pinned items (11 total - 4 pinned = 7 grid tools -> pages of 6 and 1)
         val gridTools = ToolbarCustomizationPolicy.gridToolsFor(defaults)
         assertEquals(ToolbarToolId.entries.size - defaults.size, gridTools.size)
+        assertEquals(7, gridTools.size)
         assertTrue(gridTools.none { it in defaults })
         assertTrue(gridTools.contains(ToolbarToolId.SETTINGS))
         val pages = ToolbarCustomizationPolicy.gridPagesFor(defaults)
         assertEquals(2, pages.size)
         assertEquals(6, pages[0].size)
-        assertEquals(3, pages[1].size)
+        assertEquals(1, pages[1].size)
         assertEquals(gridTools, pages.flatten())
 
         // pinToolAt: swap existing pinned tool to another slot
@@ -479,29 +490,29 @@ class KeyGestureAndShortcutTest {
         assertEquals(
             listOf(
                 ToolbarToolId.LANGUAGE_SWITCH,
-                ToolbarToolId.CHAT_AI,
                 ToolbarToolId.CLIPBOARD,
+                ToolbarToolId.THEME,
                 ToolbarToolId.TRANSLATE,
             ),
             swapped,
         )
 
         // pinToolAt: replace slot with unpinned tool when at capacity
-        val replaced = ToolbarCustomizationPolicy.pinToolAt(defaults, ToolbarToolId.TEXT_EDIT, slotIndex = 99)
+        val replaced = ToolbarCustomizationPolicy.pinToolAt(defaults, ToolbarToolId.EMOJI, slotIndex = 99)
         assertEquals(
             listOf(
                 ToolbarToolId.TRANSLATE,
-                ToolbarToolId.CHAT_AI,
                 ToolbarToolId.CLIPBOARD,
-                ToolbarToolId.TEXT_EDIT,
+                ToolbarToolId.THEME,
+                ToolbarToolId.EMOJI,
             ),
             replaced,
         )
 
         // unpinTool & re-pin below capacity
-        val unpinned = ToolbarCustomizationPolicy.unpinTool(defaults, ToolbarToolId.CHAT_AI)
+        val unpinned = ToolbarCustomizationPolicy.unpinTool(defaults, ToolbarToolId.THEME)
         assertEquals(3, unpinned.size)
-        assertFalse(unpinned.contains(ToolbarToolId.CHAT_AI))
+        assertFalse(unpinned.contains(ToolbarToolId.THEME))
         val reinserted = ToolbarCustomizationPolicy.pinToolAt(unpinned, ToolbarToolId.RESIZE, slotIndex = 1)
         assertEquals(
             listOf(
@@ -588,6 +599,133 @@ class KeyGestureAndShortcutTest {
                 fingerX = 150f, fingerY = 250f,
                 popupRectLeft = 100f, popupRectTop = 200f, popupRectRight = 300f, popupRectBottom = 300f,
                 rowCount = 0, colCount = 4, cancelMarginPx = 30f,
+            ),
+        )
+    }
+
+    @Test
+    fun enterKeyPolicyHandlesNoEnterActionShiftFlipAndLongPressNewline() {
+        // Multi-line field with IME_FLAG_NO_ENTER_ACTION must show ↵ and insert newline on tap
+        val multiLineDone = EnterKeyPolicy.ACTION_DONE or EnterKeyPolicy.FLAG_NO_ENTER_ACTION
+        assertFalse(EnterKeyPolicy.hasExecutableImeAction(multiLineDone))
+        assertEquals("↵", EnterKeyPolicy.resolveHostActionLabel(multiLineDone))
+        val multiSpec = EnterKeyPolicy.resolveVisualSpec(
+            imeOptions = multiLineDone,
+            shiftState = ShiftState.OFF,
+            activeInternalTarget = InternalInputTarget.NONE,
+            liveSyncState = LiveSyncVisualState.IDLE,
+        )
+        assertEquals("↵", multiSpec.primaryLabel)
+        assertTrue(multiSpec.tapInsertsNewline)
+        assertFalse(multiSpec.showNewlineCornerHint)
+        assertFalse(multiSpec.enableLongPressNewline)
+
+        // Normal Send action shows "Gửi" with corner ↵ hint and long-press newline enabled
+        val sendSpec = EnterKeyPolicy.resolveVisualSpec(
+            imeOptions = EnterKeyPolicy.ACTION_SEND,
+            shiftState = ShiftState.OFF,
+            activeInternalTarget = InternalInputTarget.NONE,
+            liveSyncState = LiveSyncVisualState.IDLE,
+        )
+        assertEquals("Gửi", sendSpec.primaryLabel)
+        assertTrue(sendSpec.showNewlineCornerHint)
+        assertTrue(sendSpec.enableLongPressNewline)
+        assertFalse(sendSpec.tapInsertsNewline)
+        assertFalse(sendSpec.restingUseGreen)
+
+        // Shift + Send flips to ↵ so single tap inserts newline
+        val shiftSendSpec = EnterKeyPolicy.resolveVisualSpec(
+            imeOptions = EnterKeyPolicy.ACTION_SEND,
+            shiftState = ShiftState.ONCE,
+            activeInternalTarget = InternalInputTarget.NONE,
+            liveSyncState = LiveSyncVisualState.IDLE,
+        )
+        assertEquals("↵", shiftSendSpec.primaryLabel)
+        assertTrue(shiftSendSpec.tapInsertsNewline)
+        assertFalse(shiftSendSpec.showNewlineCornerHint)
+
+        // Live Translate synced state shows green "Gửi" with corner ↵ hint
+        val syncedSpec = EnterKeyPolicy.resolveVisualSpec(
+            imeOptions = EnterKeyPolicy.ACTION_UNSPECIFIED,
+            shiftState = ShiftState.OFF,
+            activeInternalTarget = InternalInputTarget.DRAFT_TRANSLATE,
+            liveSyncState = LiveSyncVisualState.SYNCED,
+        )
+        assertEquals("Gửi", syncedSpec.primaryLabel)
+        assertTrue(syncedSpec.restingUseGreen)
+        assertTrue(syncedSpec.showNewlineCornerHint)
+        assertTrue(syncedSpec.enableLongPressNewline)
+
+        // Live Translate typing/dirty shows blue "Dịch" with corner ↵ hint; Shift flips to ↵
+        val dirtySpec = EnterKeyPolicy.resolveVisualSpec(
+            imeOptions = EnterKeyPolicy.ACTION_SEND,
+            shiftState = ShiftState.OFF,
+            activeInternalTarget = InternalInputTarget.DRAFT_TRANSLATE,
+            liveSyncState = LiveSyncVisualState.TYPING_WAIT,
+        )
+        assertEquals("Dịch", dirtySpec.primaryLabel)
+        assertFalse(dirtySpec.restingUseGreen)
+        assertTrue(dirtySpec.showNewlineCornerHint)
+
+        // Multi-line EditableTelexBuffer newline preserves cursor cleanly
+        val buf = EditableTelexBuffer()
+        buf.insertText("dòng một")
+        buf.insertChar('\n', telexEnabled = false)
+        buf.insertText("dòng hai")
+        assertEquals("dòng một\ndòng hai", buf.text)
+    }
+
+    @Test
+    fun popupCellResolutionSupportsAnchorKeyBelowPopupWithoutCancelling() {
+        val left = 100f
+        val top = 100f
+        val right = 300f
+        val bottom = 144f
+        val anchorFingerY = bottom + 45f
+        val bottomMargin = 85f
+
+        // Resting on anchor key 45px below popup stays resolved to the matching column
+        assertEquals(
+            0 to 0,
+            KeyGestureLogic.resolvePopupCellIndex(
+                fingerX = 120f, fingerY = anchorFingerY,
+                popupRectLeft = left, popupRectTop = top, popupRectRight = right, popupRectBottom = bottom,
+                rowCount = 1, colCount = 4, cancelMarginPx = 40f, bottomMarginPx = bottomMargin,
+            ),
+        )
+
+        // Sliding horizontally along anchor key row selects columns 0..3 cleanly
+        assertEquals(
+            0 to 1,
+            KeyGestureLogic.resolvePopupCellIndex(
+                fingerX = 175f, fingerY = anchorFingerY,
+                popupRectLeft = left, popupRectTop = top, popupRectRight = right, popupRectBottom = bottom,
+                rowCount = 1, colCount = 4, cancelMarginPx = 40f, bottomMarginPx = bottomMargin,
+            ),
+        )
+        assertEquals(
+            0 to 2,
+            KeyGestureLogic.resolvePopupCellIndex(
+                fingerX = 225f, fingerY = anchorFingerY,
+                popupRectLeft = left, popupRectTop = top, popupRectRight = right, popupRectBottom = bottom,
+                rowCount = 1, colCount = 4, cancelMarginPx = 40f, bottomMarginPx = bottomMargin,
+            ),
+        )
+        assertEquals(
+            0 to 3,
+            KeyGestureLogic.resolvePopupCellIndex(
+                fingerX = 275f, fingerY = anchorFingerY,
+                popupRectLeft = left, popupRectTop = top, popupRectRight = right, popupRectBottom = bottom,
+                rowCount = 1, colCount = 4, cancelMarginPx = 40f, bottomMarginPx = bottomMargin,
+            ),
+        )
+
+        // Dragging below popupRectBottom + bottomMarginPx cancels cleanly
+        assertNull(
+            KeyGestureLogic.resolvePopupCellIndex(
+                fingerX = 175f, fingerY = bottom + bottomMargin + 1f,
+                popupRectLeft = left, popupRectTop = top, popupRectRight = right, popupRectBottom = bottom,
+                rowCount = 1, colCount = 4, cancelMarginPx = 40f, bottomMarginPx = bottomMargin,
             ),
         )
     }

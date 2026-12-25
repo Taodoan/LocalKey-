@@ -4,5 +4,4 @@
     <string name="ime_name">Kbtr AI Keyboard</string>
     <string name="subtype_vi_telex">Tiếng Việt (Telex + AI)</string>
     <string name="subtype_en_us">English (US + AI)</string>
-    <string name="accessibility_service_description">Cho phép Kbtr AI Keyboard đọc nội dung bong bóng chat đang hiển thị trên màn hình để dịch tức thì và gợi ý câu trả lời đúng ngữ cảnh mà không cần chụp ảnh màn hình lưu vào máy.</string>
 </resources>

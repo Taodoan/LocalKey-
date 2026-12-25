@@ -104,9 +104,9 @@ data class KbtrSettings(
     val activeOfflineModelPath: String = "",
     val activeOfflineModelName: String = "",
     val offlineThreads: Int = 6,
-    val offlineContextSize: Int = 512,
+    val offlineContextSize: Int = 2048,
     val autoUnloadMinutes: Int = 20,
-    val targetLanguage: String = LanguageCatalog.AUTO_PARTNER_CODE,
+    val targetLanguage: String = "en",
     val fallbackTargetLanguage: String = "en",
     val readingLanguage: String = "vi",
     val customLanguage: String = "",
@@ -338,6 +338,7 @@ class AppPreferences private constructor(
 
     init {
         migrateV17DefaultsIfNeeded()
+        migrateV18OfflineContextIfNeeded()
     }
 
     private val _settings = MutableStateFlow(loadFromPrefs())
@@ -356,6 +357,16 @@ class AppPreferences private constructor(
                 putInt(K_AUTO_UNLOAD, 20)
             }
             putBoolean(K_MIGRATED_V17_OFFLINE_DEFAULTS, true)
+        }.apply()
+    }
+
+    private fun migrateV18OfflineContextIfNeeded() {
+        if (store.getBoolean(K_MIGRATED_V18_CTX_2048, false)) return
+        store.edit().apply {
+            if (store.contains(K_OFFLINE_CTX) && store.getInt(K_OFFLINE_CTX, 2048) == 512) {
+                putInt(K_OFFLINE_CTX, 2048)
+            }
+            putBoolean(K_MIGRATED_V18_CTX_2048, true)
         }.apply()
     }
 
@@ -422,10 +433,14 @@ class AppPreferences private constructor(
             activeOfflineModelPath = store.getString(K_OFFLINE_PATH, "") ?: "",
             activeOfflineModelName = store.getString(K_OFFLINE_NAME, "") ?: "",
             offlineThreads = store.getInt(K_OFFLINE_THREADS, 6).coerceIn(2, 8),
-            offlineContextSize = store.getInt(K_OFFLINE_CTX, 512),
+            offlineContextSize = store.getInt(K_OFFLINE_CTX, 2048),
             autoUnloadMinutes = store.getInt(K_AUTO_UNLOAD, 20),
-            targetLanguage = store.getString(K_TARGET_LANG, LanguageCatalog.AUTO_PARTNER_CODE) ?: LanguageCatalog.AUTO_PARTNER_CODE,
             fallbackTargetLanguage = store.getString(K_FALLBACK_LANG, "en") ?: "en",
+            targetLanguage = run {
+                val fallback = store.getString(K_FALLBACK_LANG, "en") ?: "en"
+                val stored = store.getString(K_TARGET_LANG, fallback) ?: fallback
+                if (stored.isBlank() || stored == LanguageCatalog.AUTO_PARTNER_CODE) fallback else stored
+            },
             readingLanguage = store.getString(K_READING_LANG, "vi") ?: "vi",
             customLanguage = store.getString(K_CUSTOM_LANG, "") ?: "",
             favoriteLanguages = favorites,
@@ -683,6 +698,55 @@ class AppPreferences private constructor(
         return preset
     }
 
+    fun createCustomPhotoTheme(
+        name: String,
+        wallpaperPath: String,
+        showKeyBorders: Boolean = true,
+    ): CustomThemePreset {
+        val current = _settings.value
+        val now = System.currentTimeMillis()
+        val id = "user_${now}_${UUID.randomUUID().toString().take(6)}"
+        val resolvedName = name.trim().ifBlank { "Ảnh nền #${current.customThemes.size + 1}" }
+        val preset = CustomThemePreset(
+            id = id,
+            name = resolvedName,
+            bgStartColor = 0xFF0F172A.toInt(),
+            bgEndColor = 0xFF1E293B.toInt(),
+            keyColor = 0xFFFFFFFF.toInt(),
+            keyTextColor = 0xFFFFFFFF.toInt(),
+            accentColor = 0xFF4F8FF7.toInt(),
+            keyOpacityPercent = 30,
+            keyGapDp = 2,
+            keyCornerRadiusDp = 8,
+            showKeyBorders = showKeyBorders,
+            bgOverlayPercent = 20,
+            wallpaperPath = wallpaperPath,
+            createdAtMs = now,
+        )
+        val next = (listOf(preset) + current.customThemes).take(MAX_CUSTOM_THEMES)
+        update {
+            putString(K_CUSTOM_THEMES, CustomThemeSerializer.encode(next))
+        }
+        return preset
+    }
+
+    fun updateCustomThemeBorders(
+        id: String,
+        showKeyBorders: Boolean,
+    ): CustomThemePreset? {
+        val current = _settings.value
+        val target = current.customThemes.firstOrNull { it.id == id } ?: return null
+        val updated = target.copy(showKeyBorders = showKeyBorders)
+        val next = current.customThemes.map { if (it.id == id) updated else it }
+        update {
+            putString(K_CUSTOM_THEMES, CustomThemeSerializer.encode(next))
+            if (current.themePresetId == id) {
+                putBoolean(K_THEME_KEY_BORDER, showKeyBorders)
+            }
+        }
+        return updated
+    }
+
     fun applyCustomTheme(preset: CustomThemePreset) = update {
         putString(K_THEME_PRESET_ID, preset.id)
         putInt(K_THEME_BG_START, preset.bgStartColor)
@@ -857,6 +921,7 @@ class AppPreferences private constructor(
         private const val K_PREWARM_OFFLINE_STARTUP = "prewarm_offline_startup"
         private const val K_OFFLINE_AUTO_TRANSLATE = "offline_auto_translate"
         private const val K_MIGRATED_V17_OFFLINE_DEFAULTS = "migrated_v17_offline_defaults"
+        private const val K_MIGRATED_V18_CTX_2048 = "migrated_v18_offline_ctx_2048"
         private const val K_PINNED_TOOLBAR_TOOLS = "pinned_toolbar_tools"
 
         @Volatile

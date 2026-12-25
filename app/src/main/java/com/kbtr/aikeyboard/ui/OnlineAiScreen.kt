@@ -210,7 +210,7 @@ fun OnlineAiScreen() {
                         testing = true
                         testResult = ""
                         scope.launch {
-                            val res = coordinator.translateOutgoing(testInput, emptyList())
+                            val res = coordinator.translateOutgoing(testInput)
                             testing = false
                             testResult = res.fold(
                                 onSuccess = { "✅ ${it.text}\n\n(${it.engineLabel} • ${it.latencyMs} ms)" },

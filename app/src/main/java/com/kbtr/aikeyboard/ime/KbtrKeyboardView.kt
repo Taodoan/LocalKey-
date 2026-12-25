@@ -49,13 +49,11 @@ import androidx.core.view.WindowInsetsCompat
 import com.kbtr.aikeyboard.ai.LanguageCatalog
 import com.kbtr.aikeyboard.ai.LanguageOption
 import com.kbtr.aikeyboard.ai.ModelLoadState
-import com.kbtr.aikeyboard.ai.SmartReplyOption
-import com.kbtr.aikeyboard.ai.TranslatedChatItem
 import com.kbtr.aikeyboard.ai.TranslationTone
 import com.kbtr.aikeyboard.clipboard.ClipboardEntry
 import com.kbtr.aikeyboard.clipboard.ClipboardEntryType
 import com.kbtr.aikeyboard.clipboard.ClipboardHistoryManager
-import com.kbtr.aikeyboard.context.ChatRole
+import com.kbtr.aikeyboard.clipboard.QuickClipboardChipPolicy
 import com.kbtr.aikeyboard.data.EmojiSizingConfig
 import com.kbtr.aikeyboard.data.EngineMode
 import com.kbtr.aikeyboard.data.KbtrSettings
@@ -74,18 +72,11 @@ import kotlin.math.abs
 enum class AiPanelMode {
     NONE,
     TRANSLATE_LIVE,
-    CHAT_ASSISTANT,
     LANGUAGE_PICKER,
     CLIPBOARD,
     QUICK_MENU,
-    TEXT_EDIT,
     RESIZE,
     THEME_QUICK,
-}
-
-enum class ChatSubTab {
-    READ,
-    REPLIES,
 }
 
 enum class LiveSyncVisualState {
@@ -113,7 +104,6 @@ enum class ShiftState {
 enum class InternalInputTarget {
     NONE,
     DRAFT_TRANSLATE,
-    REPLY_INTENT,
 }
 
 interface KeyboardActionListener {
@@ -122,20 +112,14 @@ interface KeyboardActionListener {
     fun onBackspace()
     fun onSpace()
     fun onEnter()
+    fun onInsertNewline()
     fun onSwitchIme()
     fun onToggleTelex()
     fun onShiftStateChanged(state: ShiftState)
     fun onOpenSettings()
-    fun onOpenAppInfoForRestrictedSettings()
-    fun onOpenAccessibilitySettings()
     fun onAiPanelChanged(mode: AiPanelMode)
-    fun onChatSubTabChanged(tab: ChatSubTab)
     fun onInternalBoxFocused(target: InternalInputTarget)
-    fun onRescanChat()
-    fun onSilentScreenshotScan()
     fun onTriggerLiveTranslateNow()
-    fun onGenerateSmartReplies()
-    fun onApplySmartReply(reply: SmartReplyOption)
     fun onSelectTargetLanguage(code: String, customName: String?)
     fun onSelectTone(tone: TranslationTone)
     fun onClearInternalInput(target: InternalInputTarget)
@@ -158,19 +142,19 @@ interface KeyboardActionListener {
     fun onSetEngineMode(mode: EngineMode)
     fun onToggleNumberRow()
     fun onToggleOfflineAutoTranslate()
-    fun onTextEditAction(action: TextEditAction)
     fun onSetPinnedToolbarTools(tools: List<ToolbarToolId>)
     fun onResetPinnedToolbarTools()
     fun onSetKeyboardHeightPercent(percent: Int)
     fun onSetKeyboardBottomLiftDp(dp: Int)
     fun onApplyThemePresetId(presetId: String)
+    fun onCycleOfflineModelProfile()
 }
 
 /**
- * Pure native Android View keyboard UI (v1.1):
+ * Pure native Android View keyboard UI:
  * - Minimalist 4-control Gboard-style top bar (zero horizontal clipping)
  * - Gboard-style Live AI Translate strip (type -> auto-syncs to host chat, delete -> deletes host chat)
- * - Unified Chat Assistant panel (Read Chat + Smart Replies sub-tabs + Restricted Settings guide)
+ * - Banking-safe: zero AccessibilityService / screen reading dependencies
  * - Taller ergonomic key grid with configurable height % and bottom chin lift
  */
 class KbtrKeyboardView(
@@ -182,6 +166,9 @@ class KbtrKeyboardView(
     private var cBg = Color.parseColor("#0F172A")
     private var cBarBg = Color.parseColor("#111C31")
     private var cPanelBg = Color.parseColor("#E6162238")
+    private var cFrostedPanelBg = 0xCC162238.toInt()
+    private var cFrostedPillBg = 0x990F172A.toInt()
+    private var cFrostedPillStroke = 0x44FFFFFF.toInt()
     private var cKeyBg = Color.parseColor("#EB1E293B")
     private var cKeyPressed = Color.parseColor("#334155")
     private var cKeyAlt = Color.parseColor("#EB172033")
@@ -194,8 +181,6 @@ class KbtrKeyboardView(
     private val cGreen = Color.parseColor("#10B981")
     private val cAmber = Color.parseColor("#F59E0B")
     private val cRed = Color.parseColor("#EF4444")
-    private val cPartnerBubble = Color.parseColor("#1E293B")
-    private val cMeBubble = Color.parseColor("#1D4ED8")
 
     private var wallpaperBitmap: Bitmap? = null
     private var loadedWallpaperKey: String = ""
@@ -225,7 +210,7 @@ class KbtrKeyboardView(
     private var currentLayer = KeyboardLayer.ALPHA
     private var currentShift = ShiftState.OFF
     private var currentPanel = AiPanelMode.NONE
-    private var currentChatSubTab = ChatSubTab.READ
+    private var currentImeOptions = EditorInfo.IME_ACTION_UNSPECIFIED
     private var currentImeActionLabel = "↵"
     private var activeInternalTarget = InternalInputTarget.NONE
     private var isPasswordFieldFocused = false
@@ -261,11 +246,6 @@ class KbtrKeyboardView(
         typeface = Typeface.DEFAULT_BOLD
     }
 
-    // Text-edit panel selection state & repeat runnable
-    private var selectionModeActive = false
-    private var textEditSelectBtn: TextView? = null
-    private var textEditRepeatRunnable: Runnable? = null
-
     // Resize panel live controls (updated in-place so SeekBar drags stay smooth)
     private var resizeHeightLabel: TextView? = null
     private var resizeHeightSeekBar: SeekBar? = null
@@ -279,18 +259,17 @@ class KbtrKeyboardView(
 
     private var draftText = ""
     private var draftCursor = 0
-    private var replyIntentText = ""
-    private var replyIntentCursor = 0
     private var liveSyncState = LiveSyncVisualState.IDLE
     private var liveSyncMessage = ""
     private var showToneRow = false
-    private var languagePickerReturnMode = AiPanelMode.TRANSLATE_LIVE
     private var selectedEmojiCategoryId = EmojiCatalog.RECENT_ID
 
     // Clipboard state
     private var clipboardEntries: List<ClipboardEntry> = emptyList()
     private var clipboardEnabledState: Boolean = true
     private var clipboardHasMediaPerm: Boolean = false
+    private var dismissedQuickChipId: String? = null
+    private var activeQuickChipEntry: ClipboardEntry? = null
 
     // Minimal Gboard-style vector-icon top toolbar views
     private data class ToolbarSlotView(
@@ -312,6 +291,11 @@ class KbtrKeyboardView(
     private lateinit var toolbarMenuIconView: ImageView
     private lateinit var toolbarSlotsRow: LinearLayout
     private val toolbarSlotViews = mutableListOf<ToolbarSlotView>()
+    private lateinit var quickClipChipRow: LinearLayout
+    private lateinit var quickClipPillBtn: LinearLayout
+    private lateinit var quickClipIconView: ImageView
+    private lateinit var quickClipTextView: TextView
+    private lateinit var quickClipDismissBtn: FrameLayout
 
     // Offline RAM status & Quick Menu subviews
     private var offlineLoadState = ModelLoadState.UNLOADED
@@ -320,7 +304,8 @@ class KbtrKeyboardView(
     private var quickMenuTitleView: TextView? = null
     private var quickMenuCustomizeToggleView: TextView? = null
 
-    // Drawer + Pinyin candidate strip + one-handed wrapper + key grid
+    // Compact top translate strip + drawer + Pinyin candidate strip + one-handed wrapper + key grid
+    private lateinit var topTranslateContainer: LinearLayout
     private lateinit var aiPanelContainer: LinearLayout
     private lateinit var pinyinCandidateBar: LinearLayout
     private lateinit var pinyinComposingView: TextView
@@ -336,21 +321,12 @@ class KbtrKeyboardView(
     private lateinit var liveToneRowContainer: HorizontalScrollView
     private lateinit var liveToneChipsRow: LinearLayout
     private lateinit var liveCopyBtn: TextView
+    private lateinit var liveClearDraftBtn: ImageView
     private lateinit var draftBoxContainer: LinearLayout
     private lateinit var draftBoxView: CursorTextView
+    private lateinit var liveStatusRow: LinearLayout
     private lateinit var liveProgressBar: ProgressBar
     private lateinit var liveStatusView: TextView
-
-    // Unified Chat Assistant subviews
-    private lateinit var chatTabReadBtn: TextView
-    private lateinit var chatTabRepliesBtn: TextView
-    private lateinit var chatContentContainer: LinearLayout
-    private lateinit var chatLoadingBar: ProgressBar
-    private lateinit var chatStatusView: TextView
-    private lateinit var readChatList: LinearLayout
-    private lateinit var detectedLangBadge: TextView
-    private lateinit var replyIntentBoxView: CursorTextView
-    private lateinit var repliesListView: LinearLayout
 
     // Clipboard panel subviews
     private lateinit var clipboardBodyContainer: LinearLayout
@@ -364,6 +340,7 @@ class KbtrKeyboardView(
     private var shiftKeyBg: GradientDrawable? = null
     private var lastSpaceView: TextView? = null
     private var lastEnterView: TextView? = null
+    private var lastEnterHintView: TextView? = null
     private var lastEnterBg: GradientDrawable? = null
     private var lastEnterRestingColor: Int = cAccent
 
@@ -393,6 +370,7 @@ class KbtrKeyboardView(
             insets
         }
 
+        buildTopTranslateContainer()
         buildMinimalToolbar()
         buildAiPanelContainer()
         buildPinyinCandidateBar()
@@ -483,6 +461,17 @@ class KbtrKeyboardView(
         override fun getOpacity(): Int = PixelFormat.OPAQUE
     }
 
+    private fun hasActiveWallpaper(): Boolean =
+        ThemeWallpaperHelper.hasWallpaper(effectiveTheme.wallpaperPath)
+
+    private fun applyWallpaperTextShadow(tv: TextView) {
+        if (hasActiveWallpaper()) {
+            tv.setShadowLayer(2.5f, 0f, 1.2f, 0x99000000.toInt())
+        } else {
+            tv.setShadowLayer(0f, 0f, 0f, Color.TRANSPARENT)
+        }
+    }
+
     private fun applyThemeColors(settings: KbtrSettings) {
         val effective = KeyboardThemeResolver.resolve(settings, isSystemDarkMode())
         effectiveTheme = effective
@@ -490,12 +479,16 @@ class KbtrKeyboardView(
         val opacity = effective.keyOpacityPercent.coerceIn(0, 100)
         val keyAlpha = (opacity * 255) / 100
         val altAlpha = ((opacity * 0.85f).toInt().coerceIn(0, 100) * 255) / 100
-        val pressedAlpha = ((opacity + 28).coerceIn(25, 100) * 255) / 100
+        val hasWallpaper = ThemeWallpaperHelper.hasWallpaper(effective.wallpaperPath)
+        val pressedAlpha = if (hasWallpaper) {
+            ((opacity + 28).coerceIn(32, 85) * 255) / 100
+        } else {
+            ((opacity + 28).coerceIn(25, 100) * 255) / 100
+        }
 
         val baseKey = effective.keyColor
         val isDarkKey = ColorUtils.calculateLuminance(baseKey) < 0.4
-        val isLightBg = ColorUtils.calculateLuminance(effective.bgStartColor) > 0.55 &&
-            !ThemeWallpaperHelper.hasWallpaper(effective.wallpaperPath)
+        val isLightBg = ColorUtils.calculateLuminance(effective.bgStartColor) > 0.55 && !hasWallpaper
 
         cBg = effective.bgEndColor
         cAccent = effective.accentColor
@@ -504,20 +497,46 @@ class KbtrKeyboardView(
         cTextPrimary = effective.keyTextColor
         cTextSecondary = ColorUtils.setAlphaComponent(cTextPrimary, 178)
 
-        cKeyBg = ColorUtils.setAlphaComponent(baseKey, keyAlpha)
-        val altBase = ColorUtils.blendARGB(baseKey, if (isDarkKey) Color.BLACK else Color.WHITE, 0.18f)
-        cKeyAlt = ColorUtils.setAlphaComponent(altBase, altAlpha)
+        if (hasWallpaper) {
+            // Gboard-style photo keys:
+            // - showKeyBorders=true  -> frosted translucent keycaps on alpha keys + spacebar, floating alt keys
+            // - showKeyBorders=false -> completely borderless floating keys with crisp text shadow
+            cKeyBg = if (effective.showKeyBorders) {
+                ColorUtils.setAlphaComponent(baseKey, keyAlpha)
+            } else {
+                Color.TRANSPARENT
+            }
+            cKeyAlt = Color.TRANSPARENT
+            cKeyBorder = ColorUtils.setAlphaComponent(cTextPrimary, 56)
+        } else {
+            cKeyBg = ColorUtils.setAlphaComponent(baseKey, keyAlpha)
+            val altBase = ColorUtils.blendARGB(baseKey, if (isDarkKey) Color.BLACK else Color.WHITE, 0.18f)
+            cKeyAlt = ColorUtils.setAlphaComponent(altBase, altAlpha)
+            cKeyBorder = ColorUtils.setAlphaComponent(cTextPrimary, 72)
+        }
         val pressedBase = ColorUtils.blendARGB(baseKey, if (isDarkKey) Color.WHITE else Color.BLACK, 0.25f)
         cKeyPressed = ColorUtils.setAlphaComponent(pressedBase, pressedAlpha)
-        cKeyBorder = ColorUtils.setAlphaComponent(cTextPrimary, 72)
 
-        val barAlpha = (opacity.coerceAtLeast(35) * 255) / 100
+        val barAlpha = if (hasWallpaper) {
+            if (effective.showKeyBorders) (opacity.coerceAtLeast(35) * 255) / 100 else 86
+        } else {
+            (opacity.coerceAtLeast(35) * 255) / 100
+        }
         cBarBg = ColorUtils.setAlphaComponent(effective.bgStartColor, barAlpha)
         // Keep drawer panel readable over bright/busy wallpapers
         cPanelBg = ColorUtils.setAlphaComponent(
             if (isLightBg) 0xFFF1F5F9.toInt() else 0xFF162238.toInt(),
             232,
         )
+        if (hasWallpaper) {
+            cFrostedPanelBg = ColorUtils.setAlphaComponent(0xFF0F172A.toInt(), 126)
+            cFrostedPillBg = ColorUtils.setAlphaComponent(0xFF0F172A.toInt(), 142)
+            cFrostedPillStroke = ColorUtils.setAlphaComponent(Color.WHITE, 68)
+        } else {
+            cFrostedPanelBg = cPanelBg
+            cFrostedPillBg = if (isLightBg) Color.WHITE else cKeyBg
+            cFrostedPillStroke = if (isLightBg) Color.parseColor("#CBD5E1") else Color.parseColor("#334155")
+        }
 
         val key = "${effective.wallpaperPath}#${effective.wallpaperVersion}"
         if (key != loadedWallpaperKey) {
@@ -529,11 +548,22 @@ class KbtrKeyboardView(
     }
 
     private fun applyChromeThemeColors() {
+        if (::topTranslateContainer.isInitialized) {
+            topTranslateContainer.background = if (hasActiveWallpaper()) {
+                null
+            } else {
+                roundedDrawable(color = cBarBg, radiusDp = 12f)
+            }
+        }
         if (::toolbarBar.isInitialized) {
             toolbarBar.background = roundedDrawable(color = cBarBg, radiusDp = 12f)
         }
         if (::aiPanelContainer.isInitialized) {
-            aiPanelContainer.background = roundedDrawable(color = cPanelBg, radiusDp = 14f, strokeColor = Color.parseColor("#24344D"))
+            aiPanelContainer.background = roundedDrawable(
+                color = cFrostedPanelBg,
+                radiusDp = 14f,
+                strokeColor = cFrostedPillStroke,
+            )
         }
         if (::pinyinCandidateBar.isInitialized) {
             pinyinCandidateBar.background = roundedDrawable(color = cBarBg, radiusDp = 12f)
@@ -542,9 +572,6 @@ class KbtrKeyboardView(
         val sbColor = ColorUtils.setAlphaComponent(cAccentText, 165)
         if (::draftBoxView.isInitialized) {
             draftBoxView.scrollbarColor = sbColor
-        }
-        if (::replyIntentBoxView.isInitialized) {
-            replyIntentBoxView.scrollbarColor = sbColor
         }
         updateToolbarState()
     }
@@ -638,6 +665,7 @@ class KbtrKeyboardView(
         val wasShowingNum = shouldShowSeparateNumberRow()
         isPasswordFieldFocused = focused
         val nowShowingNum = shouldShowSeparateNumberRow()
+        updateToolbarState()
         updatePinyinCandidateBarVisibility()
         if (wasShowingNum != nowShowingNum && currentLayer == KeyboardLayer.ALPHA) {
             rebuildKeys()
@@ -652,43 +680,42 @@ class KbtrKeyboardView(
         }
     }
 
+    private fun applyDraftBoxBackground(focused: Boolean) {
+        if (!::draftBoxContainer.isInitialized) return
+        val isLightPanel = ColorUtils.calculateLuminance(cPanelBg) > 0.55
+        val boxBg = if (hasActiveWallpaper()) {
+            cFrostedPillBg
+        } else if (isLightPanel) {
+            Color.WHITE
+        } else {
+            Color.parseColor("#0F172A")
+        }
+        draftBoxContainer.background = roundedDrawable(
+            color = boxBg,
+            radiusDp = 18f,
+            strokeColor = if (focused) cAccent else cFrostedPillStroke,
+            strokeWidthDp = if (focused) 2 else 1,
+        )
+    }
+
     fun setActiveInternalTarget(target: InternalInputTarget) {
         activeInternalTarget = target
         if (::draftBoxView.isInitialized) {
             draftBoxView.showCursor = (target == InternalInputTarget.DRAFT_TRANSLATE)
         }
-        if (::draftBoxContainer.isInitialized) {
-            val focused = target == InternalInputTarget.DRAFT_TRANSLATE
-            val isLightPanel = ColorUtils.calculateLuminance(cPanelBg) > 0.55
-            val boxBg = if (isLightPanel) Color.WHITE else Color.parseColor("#0F172A")
-            draftBoxContainer.background = roundedDrawable(
-                color = boxBg,
-                radiusDp = 12f,
-                strokeColor = if (focused) cAccent else Color.parseColor("#334155"),
-                strokeWidthDp = if (focused) 2 else 1,
-            )
-        }
-        if (::replyIntentBoxView.isInitialized) {
-            val focused = target == InternalInputTarget.REPLY_INTENT
-            replyIntentBoxView.showCursor = focused
-            replyIntentBoxView.background = roundedDrawable(
-                color = cBg,
-                radiusDp = 10f,
-                strokeColor = if (focused) cAccent else Color.parseColor("#334155"),
-                strokeWidthDp = if (focused) 2 else 1,
-            )
-        }
+        applyDraftBoxBackground(target == InternalInputTarget.DRAFT_TRANSLATE)
         updateEnterKeyVisual()
     }
 
     fun resetToDefaultKeyboard() {
         cancelDigitLongPress()
         cancelToolDrag()
-        stopTextEditRepeat()
         dismissAllPopups()
         isToolbarCustomizeMode = false
-        selectionModeActive = false
         currentPanel = AiPanelMode.NONE
+        if (::topTranslateContainer.isInitialized) {
+            topTranslateContainer.visibility = View.GONE
+        }
         if (::aiPanelContainer.isInitialized) {
             aiPanelContainer.visibility = View.GONE
         }
@@ -698,9 +725,6 @@ class KbtrKeyboardView(
         activeInternalTarget = InternalInputTarget.NONE
         if (::draftBoxView.isInitialized) {
             draftBoxView.showCursor = false
-        }
-        if (::replyIntentBoxView.isInitialized) {
-            replyIntentBoxView.showCursor = false
         }
         if (currentLayer != KeyboardLayer.ALPHA) {
             currentLayer = KeyboardLayer.ALPHA
@@ -712,21 +736,9 @@ class KbtrKeyboardView(
         updateEnterKeyVisual()
     }
 
-    fun setSelectionModeActive(active: Boolean) {
-        selectionModeActive = active
-        updateTextEditSelectionButtonVisual()
-    }
-
     fun setImeAction(imeOptions: Int) {
-        val action = imeOptions and EditorInfo.IME_MASK_ACTION
-        currentImeActionLabel = when (action) {
-            EditorInfo.IME_ACTION_SEND -> "Gửi"
-            EditorInfo.IME_ACTION_SEARCH -> "Tìm"
-            EditorInfo.IME_ACTION_DONE -> "Xong"
-            EditorInfo.IME_ACTION_GO -> "Đi"
-            EditorInfo.IME_ACTION_NEXT -> "Tiếp"
-            else -> "↵"
-        }
+        currentImeOptions = imeOptions
+        currentImeActionLabel = EnterKeyPolicy.resolveHostActionLabel(imeOptions)
         updateEnterKeyVisual()
     }
 
@@ -749,90 +761,88 @@ class KbtrKeyboardView(
         }
         shiftKeyBg?.setColor(if (currentShift == ShiftState.OFF) cKeyAlt else cAccent)
         shiftKeyView?.invalidate()
+        updateEnterKeyVisual()
+    }
+
+    private fun isKeyGridReplacedByPanel(mode: AiPanelMode = currentPanel): Boolean {
+        return mode == AiPanelMode.QUICK_MENU ||
+            mode == AiPanelMode.CLIPBOARD ||
+            mode == AiPanelMode.LANGUAGE_PICKER
     }
 
     fun setPanelMode(mode: AiPanelMode) {
         dismissAllPopups()
         cancelToolDrag()
-        stopTextEditRepeat()
         if (::oneHandedWrapper.isInitialized && oneHandedWrapper.visibility == View.VISIBLE && oneHandedWrapper.height > 0) {
             lastKeyGridHeightPx = oneHandedWrapper.height
         }
         if (mode != AiPanelMode.QUICK_MENU) {
             isToolbarCustomizeMode = false
         }
-        if (mode == AiPanelMode.LANGUAGE_PICKER && currentPanel != AiPanelMode.LANGUAGE_PICKER) {
-            languagePickerReturnMode = if (currentPanel == AiPanelMode.CHAT_ASSISTANT) {
-                AiPanelMode.CHAT_ASSISTANT
-            } else {
-                AiPanelMode.TRANSLATE_LIVE
-            }
-        }
         currentPanel = mode
         if (::oneHandedWrapper.isInitialized) {
-            oneHandedWrapper.visibility = if (mode == AiPanelMode.QUICK_MENU) View.GONE else View.VISIBLE
+            oneHandedWrapper.visibility = if (isKeyGridReplacedByPanel(mode)) View.GONE else View.VISIBLE
         }
         updatePinyinCandidateBarVisibility()
         updateToolbarState()
         if (mode == AiPanelMode.NONE) {
+            if (::topTranslateContainer.isInitialized) {
+                topTranslateContainer.visibility = View.GONE
+            }
             aiPanelContainer.visibility = View.GONE
             activeInternalTarget = InternalInputTarget.NONE
             listener.onInternalBoxFocused(InternalInputTarget.NONE)
             updateEnterKeyVisual()
             return
         }
-        aiPanelContainer.visibility = View.VISIBLE
+        if (mode == AiPanelMode.TRANSLATE_LIVE) {
+            aiPanelContainer.visibility = View.GONE
+            if (::topTranslateContainer.isInitialized) {
+                topTranslateContainer.visibility = View.VISIBLE
+            }
+        } else {
+            if (::topTranslateContainer.isInitialized) {
+                topTranslateContainer.visibility = View.GONE
+            }
+            aiPanelContainer.visibility = View.VISIBLE
+        }
         renderAiPanel(mode)
         updateEnterKeyVisual()
     }
 
-    fun setChatSubTab(tab: ChatSubTab) {
-        currentChatSubTab = tab
-        if (currentPanel == AiPanelMode.CHAT_ASSISTANT) {
-            updateChatTabButtons()
-            renderChatSubTabContent()
+    fun setInternalText(target: InternalInputTarget, text: String, cursorPos: Int = text.length) {
+        val clamped = cursorPos.coerceIn(0, text.length)
+        if (target == InternalInputTarget.DRAFT_TRANSLATE) {
+            draftText = text
+            draftCursor = clamped
+            if (::draftBoxView.isInitialized) {
+                val hint = if (isAutoSyncHint()) {
+                    "Nhập vào đây để dịch..."
+                } else {
+                    "Nhập rồi bấm Enter để dịch Offline..."
+                }
+                updateInternalBoxDisplay(
+                    draftBoxView,
+                    text,
+                    clamped,
+                    hint,
+                    activeInternalTarget == InternalInputTarget.DRAFT_TRANSLATE,
+                )
+            }
+            if (::liveCopyBtn.isInitialized) {
+                liveCopyBtn.alpha = if (text.isNotEmpty()) 1f else 0.45f
+            }
+            if (::liveClearDraftBtn.isInitialized) {
+                liveClearDraftBtn.visibility = if (text.isNotEmpty()) View.VISIBLE else View.GONE
+            }
         }
     }
 
-    fun setInternalText(target: InternalInputTarget, text: String, cursorPos: Int = text.length) {
-        val clamped = cursorPos.coerceIn(0, text.length)
-        when (target) {
-            InternalInputTarget.DRAFT_TRANSLATE -> {
-                draftText = text
-                draftCursor = clamped
-                if (::draftBoxView.isInitialized) {
-                    val hint = if (isAutoSyncHint()) {
-                        "Nhập để tự dịch lên ô chat..."
-                    } else {
-                        "Nhập rồi bấm Enter để dịch Offline..."
-                    }
-                    updateInternalBoxDisplay(
-                        draftBoxView,
-                        text,
-                        clamped,
-                        hint,
-                        activeInternalTarget == InternalInputTarget.DRAFT_TRANSLATE,
-                    )
-                }
-                if (::liveCopyBtn.isInitialized) {
-                    liveCopyBtn.alpha = if (text.isNotEmpty()) 1f else 0.45f
-                }
-            }
-            InternalInputTarget.REPLY_INTENT -> {
-                replyIntentText = text
-                replyIntentCursor = clamped
-                if (::replyIntentBoxView.isInitialized) {
-                    updateInternalBoxDisplay(
-                        replyIntentBoxView,
-                        text,
-                        clamped,
-                        "Ý muốn trả lời (tùy chọn): vd \"hẹn mai 3h\"",
-                        activeInternalTarget == InternalInputTarget.REPLY_INTENT,
-                    )
-                }
-            }
-            InternalInputTarget.NONE -> Unit
-        }
+    fun dismissQuickClipboardChip() {
+        val current = activeQuickChipEntry ?: return
+        dismissedQuickChipId = current.id
+        activeQuickChipEntry = null
+        updateToolbarState()
     }
 
     fun updateClipboardEntries(
@@ -864,146 +874,24 @@ class KbtrKeyboardView(
         updateEnterKeyVisual()
     }
 
-    fun setChatLoading(loading: Boolean, statusText: String = "") {
-        if (::chatLoadingBar.isInitialized) {
-            chatLoadingBar.visibility = if (loading) View.VISIBLE else View.GONE
-        }
-        if (::chatStatusView.isInitialized) {
-            if (statusText.isNotBlank()) {
-                chatStatusView.visibility = View.VISIBLE
-                chatStatusView.text = statusText
-            } else if (!loading) {
-                chatStatusView.visibility = View.GONE
+    private fun buildTopTranslateContainer() {
+        val land = isLandscape()
+        topTranslateContainer = LinearLayout(context).apply {
+            orientation = VERTICAL
+            visibility = View.GONE
+            background = if (hasActiveWallpaper()) {
+                null
+            } else {
+                roundedDrawable(color = cBarBg, radiusDp = 12f)
+            }
+            setPadding(dp(4), dp(if (land) 2 else 4), dp(4), dp(if (land) 3 else 5))
+            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
+                leftMargin = dp(2)
+                rightMargin = dp(2)
+                bottomMargin = if (land) dp(3) else dp(5)
             }
         }
-    }
-
-    fun showReadChatResults(
-        detectedLanguage: String,
-        items: List<TranslatedChatItem>,
-        metaLabel: String,
-        accessibilityEnabled: Boolean,
-        emptyHint: String? = null,
-    ) {
-        if (currentPanel != AiPanelMode.CHAT_ASSISTANT || currentChatSubTab != ChatSubTab.READ) {
-            currentChatSubTab = ChatSubTab.READ
-            setPanelMode(AiPanelMode.CHAT_ASSISTANT)
-        }
-        if (!::readChatList.isInitialized) return
-        detectedLangBadge.text = "Ngôn ngữ: $detectedLanguage" + if (metaLabel.isNotBlank()) " • $metaLabel" else ""
-        readChatList.removeAllViews()
-
-        if (!accessibilityEnabled) {
-            readChatList.addView(createRestrictedSettingsBanner())
-            return
-        }
-
-        if (items.isEmpty()) {
-            val hint = emptyHint ?: "Chưa thấy bong bóng chat nào. Mở đoạn chat rồi bấm \"Quét lại\", hoặc dùng \"Quét ảnh\" nếu app chặn đọc chữ."
-            readChatList.addView(createMutedText(hint))
-            return
-        }
-
-        for (item in items) {
-            val row = LinearLayout(context).apply {
-                orientation = VERTICAL
-                layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
-                    bottomMargin = dp(6)
-                }
-                background = roundedDrawable(
-                    color = if (item.role == ChatRole.ME) cMeBubble else cPartnerBubble,
-                    radiusDp = 10f,
-                )
-                setPadding(dp(10), dp(7), dp(10), dp(7))
-            }
-            val roleLabel = when (item.role) {
-                ChatRole.PARTNER -> "Đối phương"
-                ChatRole.ME -> "Tôi"
-                ChatRole.UNKNOWN -> "Tin nhắn"
-            }
-            val translatedTv = TextView(context).apply {
-                text = item.translated
-                setTextColor(cTextPrimary)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
-                setTypeface(null, Typeface.BOLD)
-            }
-            val origTv = TextView(context).apply {
-                text = "$roleLabel: ${item.original}"
-                setTextColor(if (item.role == ChatRole.ME) Color.parseColor("#DBEAFE") else cTextSecondary)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-                setPadding(0, dp(2), 0, 0)
-            }
-            row.addView(translatedTv)
-            if (item.original.isNotBlank()) row.addView(origTv)
-            readChatList.addView(row)
-        }
-    }
-
-    fun showSmartReplies(
-        replies: List<SmartReplyOption>,
-        metaLabel: String,
-        accessibilityEnabled: Boolean,
-        errorMsg: String? = null,
-    ) {
-        if (currentPanel != AiPanelMode.CHAT_ASSISTANT || currentChatSubTab != ChatSubTab.REPLIES) {
-            currentChatSubTab = ChatSubTab.REPLIES
-            setPanelMode(AiPanelMode.CHAT_ASSISTANT)
-        }
-        if (!::repliesListView.isInitialized) return
-        repliesListView.removeAllViews()
-
-        if (!accessibilityEnabled && replies.isEmpty() && errorMsg == null) {
-            repliesListView.addView(createRestrictedSettingsBanner())
-        }
-        if (errorMsg != null) {
-            repliesListView.addView(createMutedText(errorMsg))
-            return
-        }
-        if (replies.isEmpty()) {
-            repliesListView.addView(createMutedText("Bấm \"Tạo 3 câu\" để AI soạn sẵn câu trả lời đúng ngữ cảnh."))
-            return
-        }
-        if (metaLabel.isNotBlank()) {
-            val meta = TextView(context).apply {
-                text = metaLabel
-                setTextColor(cTextSecondary)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
-                setPadding(dp(2), 0, 0, dp(4))
-            }
-            repliesListView.addView(meta)
-        }
-        for (option in replies) {
-            val card = LinearLayout(context).apply {
-                orientation = VERTICAL
-                layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
-                    bottomMargin = dp(6)
-                }
-                background = roundedDrawable(color = cKeyBg, radiusDp = 10f, strokeColor = cAccent)
-                setPadding(dp(10), dp(8), dp(10), dp(8))
-                isClickable = true
-                setOnClickListener {
-                    performKeyHaptic(this)
-                    listener.onApplySmartReply(option)
-                }
-            }
-            val main = TextView(context).apply {
-                text = option.replyText
-                setTextColor(cTextPrimary)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
-                setTypeface(null, Typeface.BOLD)
-            }
-            card.addView(main)
-            if (option.meaningInReadingLang.isNotBlank()) {
-                val sub = TextView(context).apply {
-                    text = option.meaningInReadingLang
-                    setTextColor(cAccentText)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-                    setPadding(0, dp(2), 0, 0)
-                }
-                card.addView(sub)
-            }
-            repliesListView.addView(card)
-        }
+        addView(topTranslateContainer)
     }
 
     // ---- Minimal Gboard-style vector-icon top toolbar ----
@@ -1060,8 +948,80 @@ class KbtrKeyboardView(
             toolbarSlotsRow.addView(slotView.container)
         }
 
+        quickClipIconView = ImageView(context).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            isClickable = false
+            isFocusable = false
+            layoutParams = LayoutParams(dp(20), dp(20)).apply {
+                rightMargin = dp(7)
+            }
+        }
+        quickClipTextView = TextView(context).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            setTypeface(null, Typeface.BOLD)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            includeFontPadding = false
+            isClickable = false
+            isFocusable = false
+            layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
+        }
+        quickClipPillBtn = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            isClickable = true
+            isFocusable = false
+            setPadding(dp(10), 0, dp(12), 0)
+            layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, 1f)
+            addView(quickClipIconView)
+            addView(quickClipTextView)
+            setOnClickListener {
+                performKeyHaptic(this)
+                val entry = activeQuickChipEntry ?: return@setOnClickListener
+                dismissedQuickChipId = entry.id
+                activeQuickChipEntry = null
+                listener.onPasteClipboardEntry(entry)
+                updateToolbarState()
+            }
+        }
+        val dismissIcon = ImageView(context).apply {
+            scaleType = ImageView.ScaleType.CENTER
+            isClickable = false
+            isFocusable = false
+        }
+        quickClipDismissBtn = FrameLayout(context).apply {
+            isClickable = true
+            isFocusable = false
+            tag = dismissIcon
+            addView(
+                dismissIcon,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                ),
+            )
+            layoutParams = LayoutParams(dp(28), dp(28)).apply {
+                leftMargin = dp(4)
+            }
+            setOnClickListener {
+                performKeyHaptic(this)
+                dismissedQuickChipId = activeQuickChipEntry?.id
+                activeQuickChipEntry = null
+                updateToolbarState()
+            }
+        }
+        quickClipChipRow = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+            layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, 1f)
+            addView(quickClipPillBtn)
+            addView(quickClipDismissBtn)
+        }
+
         toolbarBar.addView(toolbarMenuBtn)
         toolbarBar.addView(toolbarSlotsRow)
+        toolbarBar.addView(quickClipChipRow)
         addView(toolbarBar)
         applyToolbarMetrics()
         updateToolbarState()
@@ -1234,9 +1194,7 @@ class KbtrKeyboardView(
 
     private fun isToolActiveOrHighlighted(tool: ToolbarToolId): Boolean = when (tool) {
         ToolbarToolId.TRANSLATE -> currentPanel == AiPanelMode.TRANSLATE_LIVE || currentPanel == AiPanelMode.LANGUAGE_PICKER
-        ToolbarToolId.CHAT_AI -> currentPanel == AiPanelMode.CHAT_ASSISTANT
         ToolbarToolId.CLIPBOARD -> currentPanel == AiPanelMode.CLIPBOARD
-        ToolbarToolId.TEXT_EDIT -> currentPanel == AiPanelMode.TEXT_EDIT
         ToolbarToolId.RESIZE -> currentPanel == AiPanelMode.RESIZE
         ToolbarToolId.THEME -> currentPanel == AiPanelMode.THEME_QUICK
         ToolbarToolId.EMOJI -> currentLayer == KeyboardLayer.EMOJI && currentPanel == AiPanelMode.NONE
@@ -1268,6 +1226,72 @@ class KbtrKeyboardView(
             KeyboardVectorIcons.create(menuIconKind, menuTint, iconSizePx),
         )
 
+        // Quick clipboard suggestion pill takes over toolbar slots when fresh clip exists
+        val quickEntry = if (currentPanel == AiPanelMode.NONE || currentPanel == AiPanelMode.TRANSLATE_LIVE) {
+            QuickClipboardChipPolicy.selectCandidate(
+                entries = clipboardEntries,
+                enabled = clipboardEnabledState,
+                isPasswordField = isPasswordFieldFocused,
+                allowImages = currentPanel == AiPanelMode.NONE,
+                isCustomizeMode = isToolbarCustomizeMode,
+                dismissedEntryId = dismissedQuickChipId,
+            )
+        } else {
+            null
+        }
+        activeQuickChipEntry = quickEntry
+        if (::quickClipChipRow.isInitialized) {
+            if (quickEntry != null) {
+                toolbarSlotsRow.visibility = View.GONE
+                quickClipChipRow.visibility = View.VISIBLE
+                quickClipPillBtn.background = roundedDrawable(
+                    color = cFrostedPillBg,
+                    radiusDp = 17f,
+                    strokeColor = cFrostedPillStroke,
+                )
+                quickClipDismissBtn.background = roundedDrawable(
+                    color = cFrostedPillBg,
+                    radiusDp = 14f,
+                )
+                (quickClipDismissBtn.tag as? ImageView)?.setImageDrawable(
+                    KeyboardVectorIcons.create(KeyboardVectorIcons.IconKind.CLOSE, cTextSecondary, dp(14)),
+                )
+                quickClipTextView.text = QuickClipboardChipPolicy.formatChipLabel(quickEntry)
+                quickClipTextView.setTextColor(cTextPrimary)
+                applyWallpaperTextShadow(quickClipTextView)
+                if (quickEntry.type == ClipboardEntryType.IMAGE && !quickEntry.imageFilePath.isNullOrBlank()) {
+                    val filePath = quickEntry.imageFilePath
+                    if (quickClipIconView.tag != filePath) {
+                        quickClipIconView.tag = filePath
+                        quickClipIconView.setImageDrawable(
+                            KeyboardVectorIcons.create(KeyboardVectorIcons.IconKind.CLIPBOARD, cAccentText, dp(16)),
+                        )
+                        thumbExecutor.execute {
+                            val bmp = decodeThumb(filePath, maxPx = 64)
+                            if (bmp != null) {
+                                handler.post {
+                                    if (quickClipIconView.tag == filePath) {
+                                        quickClipIconView.setImageBitmap(bmp)
+                                    } else {
+                                        bmp.recycle()
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    quickClipIconView.tag = null
+                    quickClipIconView.setImageDrawable(
+                        KeyboardVectorIcons.create(KeyboardVectorIcons.IconKind.CLIPBOARD, cAccentText, dp(16)),
+                    )
+                }
+                return
+            } else {
+                quickClipChipRow.visibility = View.GONE
+                toolbarSlotsRow.visibility = View.VISIBLE
+            }
+        }
+
         // 4 evenly spaced customizable pinned tool slots
         val pinned = currentSettings.pinnedToolbarTools
         for ((idx, slot) in toolbarSlotViews.withIndex()) {
@@ -1288,9 +1312,7 @@ class KbtrKeyboardView(
             val isPanelOrToggleActive = isToolActiveOrHighlighted(tool)
             val isHardAccent = when (tool) {
                 ToolbarToolId.TRANSLATE,
-                ToolbarToolId.CHAT_AI,
                 ToolbarToolId.CLIPBOARD,
-                ToolbarToolId.TEXT_EDIT,
                 ToolbarToolId.RESIZE,
                 ToolbarToolId.THEME,
                 ToolbarToolId.EMOJI,
@@ -1362,7 +1384,6 @@ class KbtrKeyboardView(
     private fun executeToolbarTool(tool: ToolbarToolId) {
         when (tool) {
             ToolbarToolId.TRANSLATE -> toggleAiPanel(AiPanelMode.TRANSLATE_LIVE)
-            ToolbarToolId.CHAT_AI -> toggleAiPanel(AiPanelMode.CHAT_ASSISTANT)
             ToolbarToolId.CLIPBOARD -> {
                 val next = if (currentPanel == AiPanelMode.CLIPBOARD) AiPanelMode.NONE else AiPanelMode.CLIPBOARD
                 setPanelMode(next)
@@ -1380,7 +1401,6 @@ class KbtrKeyboardView(
                 }
                 listener.onSetOneHandedMode(nextMode)
             }
-            ToolbarToolId.TEXT_EDIT -> toggleAiPanel(AiPanelMode.TEXT_EDIT)
             ToolbarToolId.RESIZE -> toggleAiPanel(AiPanelMode.RESIZE)
             ToolbarToolId.EMOJI -> {
                 if (currentPanel != AiPanelMode.NONE) {
@@ -1409,7 +1429,11 @@ class KbtrKeyboardView(
         aiPanelContainer = LinearLayout(context).apply {
             orientation = VERTICAL
             visibility = View.GONE
-            background = roundedDrawable(color = cPanelBg, radiusDp = 14f, strokeColor = Color.parseColor("#24344D"))
+            background = roundedDrawable(
+                color = cFrostedPanelBg,
+                radiusDp = 14f,
+                strokeColor = cFrostedPillStroke,
+            )
             setPadding(dp(8), dp(8), dp(8), dp(8))
             layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
                 leftMargin = dp(2)
@@ -1491,7 +1515,7 @@ class KbtrKeyboardView(
         if (!::pinyinCandidateBar.isInitialized) return
         val visible = currentSettings.typingLayoutMode == TypingLayoutMode.CHINESE_PINYIN &&
             currentLayer == KeyboardLayer.ALPHA &&
-            currentPanel != AiPanelMode.QUICK_MENU
+            !isKeyGridReplacedByPanel()
         pinyinCandidateBar.visibility = if (visible) View.VISIBLE else View.GONE
         if (visible) {
             renderPinyinCandidateBar()
@@ -1559,48 +1583,89 @@ class KbtrKeyboardView(
         quickMenuRamBadgeView = null
         quickMenuTitleView = null
         quickMenuCustomizeToggleView = null
-        textEditSelectBtn = null
         resizeHeightLabel = null
         resizeHeightSeekBar = null
         resizeLiftLabel = null
         resizeLiftSeekBar = null
+        if (mode == AiPanelMode.TRANSLATE_LIVE) {
+            if (::topTranslateContainer.isInitialized) {
+                topTranslateContainer.removeAllViews()
+            }
+            aiPanelContainer.removeAllViews()
+            renderLiveTranslateStrip()
+            return
+        }
         aiPanelContainer.removeAllViews()
         when (mode) {
-            AiPanelMode.TRANSLATE_LIVE -> renderLiveTranslateStrip()
-            AiPanelMode.CHAT_ASSISTANT -> renderChatAssistantPanel()
             AiPanelMode.LANGUAGE_PICKER -> renderLanguagePickerPanel()
             AiPanelMode.CLIPBOARD -> renderClipboardPanel()
             AiPanelMode.QUICK_MENU -> renderQuickMenuPanel()
-            AiPanelMode.TEXT_EDIT -> renderTextEditPanel()
             AiPanelMode.RESIZE -> renderResizePanel()
             AiPanelMode.THEME_QUICK -> renderThemeQuickPanel()
-            AiPanelMode.NONE -> Unit
+            AiPanelMode.TRANSLATE_LIVE, AiPanelMode.NONE -> Unit
         }
     }
 
-    // ---- Gboard-style Live AI Translate strip ----
+    // ---- Gboard-style frosted translucent compact Live AI Translate strip (ABOVE toolbar) ----
 
     private fun renderLiveTranslateStrip() {
-        // Row 1: Language pill + Tone pill + Close
+        val targetContainer = if (::topTranslateContainer.isInitialized) topTranslateContainer else aiPanelContainer
+        val land = isLandscape()
+        val pillH = dp(if (land) 26 else 30)
+
+        // Row 1: Back button + Auto -> Target pill + Tone pill + Paste + Copy
         val topRow = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, dp(if (isLandscape()) 26 else 32)).apply {
-                bottomMargin = dp(if (isLandscape()) 3 else 6)
+            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, dp(if (land) 26 else 32)).apply {
+                bottomMargin = dp(if (land) 3 else 5)
+            }
+        }
+
+        val backBtn = FrameLayout(context).apply {
+            isClickable = true
+            isFocusable = false
+            background = roundedDrawable(
+                color = cFrostedPillBg,
+                radiusDp = 15f,
+                strokeColor = cFrostedPillStroke,
+            )
+            addView(
+                ImageView(context).apply {
+                    scaleType = ImageView.ScaleType.CENTER
+                    setImageDrawable(
+                        KeyboardVectorIcons.create(KeyboardVectorIcons.IconKind.BACK, cTextPrimary, dp(if (land) 15 else 17)),
+                    )
+                },
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                ),
+            )
+            layoutParams = LayoutParams(pillH, pillH).apply { rightMargin = dp(6) }
+            setOnClickListener {
+                performKeyHaptic(this)
+                setPanelMode(AiPanelMode.NONE)
+                listener.onAiPanelChanged(AiPanelMode.NONE)
             }
         }
 
         liveLangPillView = TextView(context).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (land) 11f else 12f)
             setTypeface(null, Typeface.BOLD)
-            setTextColor(cAccentText)
+            setTextColor(cTextPrimary)
             gravity = Gravity.CENTER
-            background = roundedDrawable(color = cKeyBg, radiusDp = 14f, strokeColor = Color.parseColor("#334155"))
-            setPadding(dp(10), dp(4), dp(10), dp(4))
+            background = roundedDrawable(
+                color = cFrostedPillBg,
+                radiusDp = 16f,
+                strokeColor = cFrostedPillStroke,
+            )
+            setPadding(dp(11), 0, dp(11), 0)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
-            layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, dp(30)).apply {
-                rightMargin = dp(6)
+            applyWallpaperTextShadow(this)
+            layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, pillH).apply {
+                rightMargin = dp(5)
             }
             setOnClickListener {
                 performKeyHaptic(this)
@@ -1609,12 +1674,17 @@ class KbtrKeyboardView(
         }
 
         liveTonePillView = TextView(context).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (land) 10.5f else 11.5f)
             setTextColor(cTextPrimary)
             gravity = Gravity.CENTER
-            background = roundedDrawable(color = cKeyBg, radiusDp = 14f)
-            setPadding(dp(10), dp(4), dp(10), dp(4))
-            layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, dp(30))
+            background = roundedDrawable(
+                color = cFrostedPillBg,
+                radiusDp = 16f,
+                strokeColor = cFrostedPillStroke,
+            )
+            setPadding(dp(9), 0, dp(9), 0)
+            applyWallpaperTextShadow(this)
+            layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, pillH)
             setOnClickListener {
                 performKeyHaptic(this)
                 showToneRow = !showToneRow
@@ -1627,14 +1697,17 @@ class KbtrKeyboardView(
         val spacer = View(context).apply { layoutParams = LayoutParams(0, 1, 1f) }
 
         val pasteBtn = TextView(context).apply {
-            text = "📋 Dán"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            text = "📋"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setTextColor(cTextPrimary)
-            setTypeface(null, Typeface.BOLD)
             gravity = Gravity.CENTER
-            background = roundedDrawable(color = cKeyBg, radiusDp = 12f)
-            setPadding(dp(8), dp(4), dp(8), dp(4))
-            layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, dp(28)).apply { rightMargin = dp(4) }
+            background = roundedDrawable(
+                color = cFrostedPillBg,
+                radiusDp = 14f,
+                strokeColor = cFrostedPillStroke,
+            )
+            setPadding(dp(8), 0, dp(8), 0)
+            layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, pillH).apply { rightMargin = dp(4) }
             setOnClickListener {
                 performKeyHaptic(this)
                 listener.onPasteToDraft()
@@ -1642,41 +1715,32 @@ class KbtrKeyboardView(
         }
 
         liveCopyBtn = TextView(context).apply {
-            text = "⧉ Chép"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            text = "⧉"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setTextColor(cTextPrimary)
             setTypeface(null, Typeface.BOLD)
             gravity = Gravity.CENTER
-            background = roundedDrawable(color = cKeyBg, radiusDp = 12f)
-            setPadding(dp(8), dp(4), dp(8), dp(4))
+            background = roundedDrawable(
+                color = cFrostedPillBg,
+                radiusDp = 14f,
+                strokeColor = cFrostedPillStroke,
+            )
+            setPadding(dp(9), 0, dp(9), 0)
             alpha = if (draftText.isNotEmpty()) 1f else 0.45f
-            layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, dp(28)).apply { rightMargin = dp(2) }
+            layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, pillH)
             setOnClickListener {
                 performKeyHaptic(this)
                 listener.onCopyDraft()
             }
         }
 
-        val closeBtn = TextView(context).apply {
-            text = "✕"
-            setTextColor(cTextSecondary)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            gravity = Gravity.CENTER
-            setPadding(dp(8), dp(4), dp(4), dp(4))
-            setOnClickListener {
-                performKeyHaptic(this)
-                setPanelMode(AiPanelMode.NONE)
-                listener.onAiPanelChanged(AiPanelMode.NONE)
-            }
-        }
-
+        topRow.addView(backBtn)
         topRow.addView(liveLangPillView)
         topRow.addView(liveTonePillView)
         topRow.addView(spacer)
         topRow.addView(pasteBtn)
         topRow.addView(liveCopyBtn)
-        topRow.addView(closeBtn)
-        aiPanelContainer.addView(topRow)
+        targetContainer.addView(topRow)
 
         // Optional collapsible tone chips row
         liveToneChipsRow = LinearLayout(context).apply { orientation = HORIZONTAL }
@@ -1684,29 +1748,21 @@ class KbtrKeyboardView(
             isHorizontalScrollBarEnabled = false
             visibility = if (showToneRow) View.VISIBLE else View.GONE
             layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = dp(6)
+                bottomMargin = dp(5)
             }
             addView(liveToneChipsRow)
         }
         renderToneChips(liveToneChipsRow)
-        aiPanelContainer.addView(liveToneRowContainer)
+        targetContainer.addView(liveToneRowContainer)
 
-        // Row 2: Pure Focus-safe CursorTextView Live Compose Box
-        val isLightPanel = ColorUtils.calculateLuminance(cPanelBg) > 0.55
-        val boxBgColor = if (isLightPanel) Color.WHITE else Color.parseColor("#0F172A")
+        // Row 2: Frosted rounded pill CursorTextView + inline clear button
         draftBoxContainer = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = roundedDrawable(
-                color = boxBgColor,
-                radiusDp = 12f,
-                strokeColor = cAccent,
-                strokeWidthDp = 2,
-            )
-            val vPad = dp(if (isLandscape()) 5 else 8)
-            setPadding(dp(12), vPad, dp(12), vPad)
+            val vPad = dp(if (land) 4 else 6)
+            setPadding(dp(12), vPad, dp(8), vPad)
             layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
-            minimumHeight = dp(if (isLandscape()) 34 else 46)
+            minimumHeight = dp(if (land) 34 else 42)
             setOnClickListener {
                 activeInternalTarget = InternalInputTarget.DRAFT_TRANSLATE
                 listener.onInternalBoxFocused(InternalInputTarget.DRAFT_TRANSLATE)
@@ -1714,12 +1770,13 @@ class KbtrKeyboardView(
                 setInternalText(InternalInputTarget.DRAFT_TRANSLATE, draftText, draftCursor)
             }
         }
+        applyDraftBoxBackground(focused = true)
 
         draftBoxView = CursorTextView(context).apply {
-            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
-            maxLines = if (isLandscape()) 1 else 3
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (isLandscape()) 13f else 14f)
-            setPadding(dp(2), dp(2), dp(8), dp(2))
+            layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
+            maxLines = if (land) 2 else 4
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (land) 13f else 14f)
+            setPadding(dp(2), dp(2), dp(6), dp(2))
             scrollbarColor = ColorUtils.setAlphaComponent(cAccentText, 165)
             onCursorTapped = { pos ->
                 activeInternalTarget = InternalInputTarget.DRAFT_TRANSLATE
@@ -1738,13 +1795,30 @@ class KbtrKeyboardView(
             }
         }
 
-        draftBoxContainer.addView(draftBoxView)
-        aiPanelContainer.addView(draftBoxContainer)
+        liveClearDraftBtn = ImageView(context).apply {
+            scaleType = ImageView.ScaleType.CENTER
+            isClickable = true
+            isFocusable = false
+            visibility = if (draftText.isNotEmpty()) View.VISIBLE else View.GONE
+            setImageDrawable(
+                KeyboardVectorIcons.create(KeyboardVectorIcons.IconKind.CLOSE, cTextSecondary, dp(14)),
+            )
+            layoutParams = LayoutParams(dp(24), dp(24)).apply { leftMargin = dp(2) }
+            setOnClickListener {
+                performKeyHaptic(this)
+                listener.onClearInternalInput(InternalInputTarget.DRAFT_TRANSLATE)
+            }
+        }
 
-        val statusRow = LinearLayout(context).apply {
+        draftBoxContainer.addView(draftBoxView)
+        draftBoxContainer.addView(liveClearDraftBtn)
+        targetContainer.addView(draftBoxContainer)
+
+        liveStatusRow = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4), dp(4), dp(4), 0)
+            visibility = View.GONE
+            setPadding(dp(6), dp(3), dp(6), 0)
         }
         liveProgressBar = ProgressBar(context).apply {
             visibility = View.GONE
@@ -1756,11 +1830,14 @@ class KbtrKeyboardView(
             visibility = View.GONE
             setTextColor(cTextSecondary)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.START
+            applyWallpaperTextShadow(this)
             layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
         }
-        statusRow.addView(liveProgressBar)
-        statusRow.addView(liveStatusView)
-        aiPanelContainer.addView(statusRow)
+        liveStatusRow.addView(liveProgressBar)
+        liveStatusRow.addView(liveStatusView)
+        targetContainer.addView(liveStatusRow)
 
         activeInternalTarget = InternalInputTarget.DRAFT_TRANSLATE
         listener.onInternalBoxFocused(InternalInputTarget.DRAFT_TRANSLATE)
@@ -1775,7 +1852,7 @@ class KbtrKeyboardView(
                 currentSettings.targetLanguage,
                 currentSettings.customLanguage,
             )
-            liveLangPillView.text = "Auto → $targetLabel ▾"
+            liveLangPillView.text = "Tự động → $targetLabel ▾"
         }
         if (::liveTonePillView.isInitialized) {
             liveTonePillView.text = "${currentSettings.tone.shortLabel} ▾"
@@ -1828,234 +1905,13 @@ class KbtrKeyboardView(
                 liveStatusView.text = liveSyncMessage.ifBlank { "Dịch thất bại" }
             }
         }
-    }
-
-    // ---- Unified Chat Assistant panel (Read Chat + Smart Replies) ----
-
-    private fun renderChatAssistantPanel() {
-        val headerRow = LinearLayout(context).apply {
-            orientation = HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, dp(34)).apply {
-                bottomMargin = dp(6)
+        if (::liveStatusRow.isInitialized) {
+            liveStatusRow.visibility = if (liveProgressBar.visibility == View.VISIBLE || liveStatusView.visibility == View.VISIBLE) {
+                View.VISIBLE
+            } else {
+                View.GONE
             }
         }
-
-        val tabsBox = LinearLayout(context).apply {
-            orientation = HORIZONTAL
-            background = roundedDrawable(color = cBg, radiusDp = 10f)
-            setPadding(dp(2), dp(2), dp(2), dp(2))
-            layoutParams = LayoutParams(0, dp(32), 1f)
-        }
-
-        chatTabReadBtn = TextView(context).apply {
-            text = "👁 Đọc đoạn chat"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setTypeface(null, Typeface.BOLD)
-            gravity = Gravity.CENTER
-            layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, 1f)
-            setOnClickListener {
-                performKeyHaptic(this)
-                currentChatSubTab = ChatSubTab.READ
-                updateChatTabButtons()
-                renderChatSubTabContent()
-                listener.onChatSubTabChanged(ChatSubTab.READ)
-            }
-        }
-
-        chatTabRepliesBtn = TextView(context).apply {
-            text = "✨ Gợi ý trả lời"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setTypeface(null, Typeface.BOLD)
-            gravity = Gravity.CENTER
-            layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, 1f)
-            setOnClickListener {
-                performKeyHaptic(this)
-                currentChatSubTab = ChatSubTab.REPLIES
-                updateChatTabButtons()
-                renderChatSubTabContent()
-                listener.onChatSubTabChanged(ChatSubTab.REPLIES)
-            }
-        }
-
-        tabsBox.addView(chatTabReadBtn)
-        tabsBox.addView(chatTabRepliesBtn)
-
-        val closeBtn = TextView(context).apply {
-            text = "✕"
-            setTextColor(cTextSecondary)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            gravity = Gravity.CENTER
-            setPadding(dp(10), dp(4), dp(4), dp(4))
-            setOnClickListener {
-                performKeyHaptic(this)
-                setPanelMode(AiPanelMode.NONE)
-                listener.onAiPanelChanged(AiPanelMode.NONE)
-            }
-        }
-
-        headerRow.addView(tabsBox)
-        headerRow.addView(closeBtn)
-        aiPanelContainer.addView(headerRow)
-
-        chatLoadingBar = ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal).apply {
-            isIndeterminate = true
-            visibility = View.GONE
-            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, dp(4)).apply {
-                bottomMargin = dp(4)
-            }
-        }
-        aiPanelContainer.addView(chatLoadingBar)
-
-        chatStatusView = TextView(context).apply {
-            visibility = View.GONE
-            setTextColor(cAccentText)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            setPadding(dp(2), 0, 0, dp(4))
-        }
-        aiPanelContainer.addView(chatStatusView)
-
-        chatContentContainer = LinearLayout(context).apply {
-            orientation = VERTICAL
-            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
-        }
-        aiPanelContainer.addView(chatContentContainer)
-
-        updateChatTabButtons()
-        renderChatSubTabContent()
-    }
-
-    private fun updateChatTabButtons() {
-        if (!::chatTabReadBtn.isInitialized || !::chatTabRepliesBtn.isInitialized) return
-        val isRead = currentChatSubTab == ChatSubTab.READ
-        chatTabReadBtn.background = roundedDrawable(if (isRead) cAccent else Color.TRANSPARENT, 8f)
-        chatTabReadBtn.setTextColor(if (isRead) Color.WHITE else cTextSecondary)
-        chatTabRepliesBtn.background = roundedDrawable(if (!isRead) cAccent else Color.TRANSPARENT, 8f)
-        chatTabRepliesBtn.setTextColor(if (!isRead) Color.WHITE else cTextSecondary)
-    }
-
-    private fun renderChatSubTabContent() {
-        if (!::chatContentContainer.isInitialized) return
-        chatContentContainer.removeAllViews()
-        if (currentChatSubTab == ChatSubTab.READ) {
-            activeInternalTarget = InternalInputTarget.NONE
-            listener.onInternalBoxFocused(InternalInputTarget.NONE)
-
-            val actionRow = LinearLayout(context).apply {
-                orientation = HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
-                    bottomMargin = dp(6)
-                }
-            }
-            detectedLangBadge = TextView(context).apply {
-                text = "Đang chuẩn bị quét..."
-                setTextColor(cTextSecondary)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-                layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
-            }
-            val rescanBtn = makeSmallButton("🔄 Quét lại", cAccent) { listener.onRescanChat() }
-            val ocrBtn = makeSmallButton("📷 Quét ảnh", cKeyBg) { listener.onSilentScreenshotScan() }.apply {
-                (layoutParams as LayoutParams).leftMargin = dp(6)
-            }
-            actionRow.addView(detectedLangBadge)
-            actionRow.addView(rescanBtn)
-            actionRow.addView(ocrBtn)
-            chatContentContainer.addView(actionRow)
-
-            val scroll = ScrollView(context).apply {
-                layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, dp(if (isLandscape()) 95 else 165))
-            }
-            readChatList = LinearLayout(context).apply { orientation = VERTICAL }
-            scroll.addView(readChatList)
-            chatContentContainer.addView(scroll)
-        } else {
-            val intentRow = LinearLayout(context).apply {
-                orientation = HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
-                    bottomMargin = dp(6)
-                }
-            }
-            replyIntentBoxView = CursorTextView(context).apply {
-                layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
-                background = roundedDrawable(
-                    color = cBg,
-                    radiusDp = 10f,
-                    strokeColor = if (activeInternalTarget == InternalInputTarget.REPLY_INTENT) cAccent else Color.parseColor("#334155"),
-                )
-                setPadding(dp(9), dp(7), dp(11), dp(7))
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-                maxLines = 2
-                scrollbarColor = ColorUtils.setAlphaComponent(cAccentText, 165)
-                onCursorTapped = { pos ->
-                    activeInternalTarget = InternalInputTarget.REPLY_INTENT
-                    listener.onInternalBoxFocused(InternalInputTarget.REPLY_INTENT)
-                    replyIntentCursor = pos
-                    listener.onInternalCursorChanged(InternalInputTarget.REPLY_INTENT, pos)
-                    background = roundedDrawable(color = cBg, radiusDp = 10f, strokeColor = cAccent)
-                    setInternalText(InternalInputTarget.REPLY_INTENT, replyIntentText, pos)
-                    updateEnterKeyVisual()
-                }
-            }
-            setInternalText(InternalInputTarget.REPLY_INTENT, replyIntentText, replyIntentCursor)
-
-            val genBtn = makeSmallButton("✨ Tạo 3 câu", cAccent) {
-                listener.onGenerateSmartReplies()
-            }.apply {
-                layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, dp(36)).apply { leftMargin = dp(6) }
-            }
-            intentRow.addView(replyIntentBoxView)
-            intentRow.addView(genBtn)
-            chatContentContainer.addView(intentRow)
-
-            val scroll = ScrollView(context).apply {
-                layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, dp(if (isLandscape()) 85 else 145))
-            }
-            repliesListView = LinearLayout(context).apply { orientation = VERTICAL }
-            scroll.addView(repliesListView)
-            chatContentContainer.addView(scroll)
-        }
-        updateEnterKeyVisual()
-    }
-
-    private fun createRestrictedSettingsBanner(): View {
-        val box = LinearLayout(context).apply {
-            orientation = VERTICAL
-            background = roundedDrawable(color = cKeyBg, radiusDp = 12f, strokeColor = cAmber)
-            setPadding(dp(10), dp(10), dp(10), dp(10))
-        }
-        val title = TextView(context).apply {
-            text = "Chưa bật quyền Đọc ngữ cảnh Chat (Trợ năng)"
-            setTextColor(cAmber)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-            setTypeface(null, Typeface.BOLD)
-            setPadding(0, 0, 0, dp(4))
-        }
-        val body = TextView(context).apply {
-            text = "Nếu Android báo \"Cài đặt bị hạn chế / từ chối cấp quyền\": bấm (1) Gỡ hạn chế → bật \"Cho phép cài đặt bị hạn chế\", sau đó bấm (2) Bật Trợ năng → Kbtr AI Keyboard."
-            setTextColor(cTextPrimary)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-            setPadding(0, 0, 0, dp(8))
-        }
-        val btnRow = LinearLayout(context).apply { orientation = HORIZONTAL }
-        val appInfoBtn = makeSmallButton("1. Gỡ hạn chế", cKeyAlt) {
-            listener.onOpenAppInfoForRestrictedSettings()
-        }.apply {
-            layoutParams = LayoutParams(0, dp(34), 1f)
-            background = roundedDrawable(cKeyAlt, 9f, strokeColor = cAmber)
-        }
-        val a11yBtn = makeSmallButton("2. Bật Trợ năng", cAccent) {
-            listener.onOpenAccessibilitySettings()
-        }.apply {
-            layoutParams = LayoutParams(0, dp(34), 1f).apply { leftMargin = dp(6) }
-        }
-        btnRow.addView(appInfoBtn)
-        btnRow.addView(a11yBtn)
-        box.addView(title)
-        box.addView(body)
-        box.addView(btnRow)
-        return box
     }
 
     // ---- Tone chips & Language Picker ----
@@ -2068,9 +1924,14 @@ class KbtrKeyboardView(
                 text = tone.shortLabel
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
                 setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
-                setTextColor(if (selected) Color.WHITE else cTextSecondary)
-                background = roundedDrawable(color = if (selected) cAccent else cKeyBg, radiusDp = 14f)
+                setTextColor(if (selected) Color.WHITE else cTextPrimary)
+                background = roundedDrawable(
+                    color = if (selected) cAccent else cFrostedPillBg,
+                    radiusDp = 14f,
+                    strokeColor = if (selected) null else cFrostedPillStroke,
+                )
                 setPadding(dp(10), dp(4), dp(10), dp(4))
+                applyWallpaperTextShadow(this)
                 layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
                     rightMargin = dp(5)
                 }
@@ -2089,35 +1950,64 @@ class KbtrKeyboardView(
         activeInternalTarget = InternalInputTarget.NONE
         listener.onInternalBoxFocused(InternalInputTarget.NONE)
 
+        val land = isLandscape()
+        val targetBodyH = if (lastKeyGridHeightPx > dp(120)) {
+            lastKeyGridHeightPx
+        } else {
+            dp(if (land) 168 else 246)
+        }
+        val rootCol = LinearLayout(context).apply {
+            orientation = VERTICAL
+            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, targetBodyH)
+        }
+
         val headerRow = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, dp(30)).apply {
+            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, dp(32)).apply {
                 bottomMargin = dp(6)
             }
         }
+        val backBtn = FrameLayout(context).apply {
+            isClickable = true
+            isFocusable = false
+            background = roundedDrawable(
+                color = cFrostedPillBg,
+                radiusDp = 15f,
+                strokeColor = cFrostedPillStroke,
+            )
+            addView(
+                ImageView(context).apply {
+                    scaleType = ImageView.ScaleType.CENTER
+                    setImageDrawable(
+                        KeyboardVectorIcons.create(KeyboardVectorIcons.IconKind.BACK, cTextPrimary, dp(16)),
+                    )
+                },
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                ),
+            )
+            layoutParams = LayoutParams(dp(30), dp(30)).apply { rightMargin = dp(8) }
+            setOnClickListener {
+                performKeyHaptic(this)
+                setPanelMode(AiPanelMode.TRANSLATE_LIVE)
+                listener.onAiPanelChanged(AiPanelMode.TRANSLATE_LIVE)
+            }
+        }
         val titleTv = TextView(context).apply {
-            text = "🌍 Chọn ngôn ngữ đích (nguồn tự phát hiện)"
+            text = "Chọn ngôn ngữ đích (tự phát hiện nguồn)"
             setTextColor(cTextPrimary)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
             setTypeface(null, Typeface.BOLD)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            applyWallpaperTextShadow(this)
             layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
         }
-        val backBtn = TextView(context).apply {
-            text = "Quay lại"
-            setTextColor(cAccentText)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setTypeface(null, Typeface.BOLD)
-            setPadding(dp(8), dp(2), dp(4), dp(2))
-            setOnClickListener {
-                performKeyHaptic(this)
-                setPanelMode(languagePickerReturnMode)
-                listener.onAiPanelChanged(languagePickerReturnMode)
-            }
-        }
-        headerRow.addView(titleTv)
         headerRow.addView(backBtn)
-        aiPanelContainer.addView(headerRow)
+        headerRow.addView(titleTv)
+        rootCol.addView(headerRow)
 
         val favoritesRow = HorizontalScrollView(context).apply {
             isHorizontalScrollBarEnabled = false
@@ -2126,16 +2016,15 @@ class KbtrKeyboardView(
             }
         }
         val favInner = LinearLayout(context).apply { orientation = HORIZONTAL }
-        favInner.addView(makeLangChip(LanguageCatalog.AUTO_PARTNER))
         for (code in currentSettings.favoriteLanguages) {
             val opt = LanguageCatalog.findByCode(code) ?: continue
             favInner.addView(makeLangChip(opt))
         }
         favoritesRow.addView(favInner)
-        aiPanelContainer.addView(favoritesRow)
+        rootCol.addView(favoritesRow)
 
         val scroll = ScrollView(context).apply {
-            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, dp(165))
+            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f)
         }
         val list = LinearLayout(context).apply { orientation = VERTICAL }
         for (opt in LanguageCatalog.TARGET_OPTIONS) {
@@ -2146,43 +2035,51 @@ class KbtrKeyboardView(
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
                 setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
                 background = roundedDrawable(
-                    color = if (selected) cAccent else cKeyBg,
-                    radiusDp = 8f,
+                    color = if (selected) cAccent else cFrostedPillBg,
+                    radiusDp = 10f,
+                    strokeColor = if (selected) null else cFrostedPillStroke,
                 )
-                setPadding(dp(10), dp(8), dp(10), dp(8))
+                setPadding(dp(12), dp(9), dp(12), dp(9))
+                applyWallpaperTextShadow(this)
                 layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
-                    bottomMargin = dp(4)
+                    bottomMargin = dp(5)
                 }
                 setOnClickListener {
                     performKeyHaptic(this)
                     listener.onSelectTargetLanguage(opt.code, null)
-                    setPanelMode(languagePickerReturnMode)
-                    listener.onAiPanelChanged(languagePickerReturnMode)
+                    setPanelMode(AiPanelMode.TRANSLATE_LIVE)
+                    listener.onAiPanelChanged(AiPanelMode.TRANSLATE_LIVE)
                 }
             }
             list.addView(row)
         }
         scroll.addView(list)
-        aiPanelContainer.addView(scroll)
+        rootCol.addView(scroll)
+        aiPanelContainer.addView(rootCol)
     }
 
     private fun makeLangChip(opt: LanguageOption): TextView {
         val selected = opt.code == currentSettings.targetLanguage
         return TextView(context).apply {
-            text = if (opt.code == LanguageCatalog.AUTO_PARTNER_CODE) "🤖 Auto" else "${opt.flag} ${opt.nameVi.removePrefix("Tiếng ")}"
+            text = "${opt.flag} ${opt.nameVi.removePrefix("Tiếng ")}"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
             setTextColor(if (selected) Color.WHITE else cTextPrimary)
             setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
-            background = roundedDrawable(color = if (selected) cAccent else cKeyBg, radiusDp = 14f)
+            background = roundedDrawable(
+                color = if (selected) cAccent else cFrostedPillBg,
+                radiusDp = 14f,
+                strokeColor = if (selected) null else cFrostedPillStroke,
+            )
             setPadding(dp(10), dp(5), dp(10), dp(5))
+            applyWallpaperTextShadow(this)
             layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
                 rightMargin = dp(5)
             }
             setOnClickListener {
                 performKeyHaptic(this)
                 listener.onSelectTargetLanguage(opt.code, null)
-                setPanelMode(languagePickerReturnMode)
-                listener.onAiPanelChanged(languagePickerReturnMode)
+                setPanelMode(AiPanelMode.TRANSLATE_LIVE)
+                listener.onAiPanelChanged(AiPanelMode.TRANSLATE_LIVE)
             }
         }
     }
@@ -2237,9 +2134,15 @@ class KbtrKeyboardView(
             setTypeface(null, Typeface.BOLD)
             gravity = Gravity.CENTER
             includeFontPadding = false
+            isClickable = true
+            isFocusable = false
             setPadding(dp(7), dp(2), dp(7), dp(2))
             layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
                 rightMargin = dp(6)
+            }
+            setOnClickListener {
+                performKeyHaptic(this)
+                listener.onCycleOfflineModelProfile()
             }
         }
         quickMenuRamBadgeView = ramBadge
@@ -2728,191 +2631,6 @@ class KbtrKeyboardView(
         return -1
     }
 
-    // ---- Gboard-style Text Editing D-Pad panel ----
-
-    private fun renderTextEditPanel() {
-        val land = isLandscape()
-        val headerRow = LinearLayout(context).apply {
-            orientation = HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, dp(28)).apply {
-                bottomMargin = dp(6)
-            }
-        }
-        headerRow.addView(TextView(context).apply {
-            text = "Sửa văn bản"
-            setTextColor(cTextPrimary)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-            setTypeface(null, Typeface.BOLD)
-            layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
-        })
-        headerRow.addView(TextView(context).apply {
-            text = "✕"
-            setTextColor(cTextSecondary)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            gravity = Gravity.CENTER
-            isClickable = true
-            setPadding(dp(8), dp(2), dp(4), dp(2))
-            setOnClickListener {
-                performKeyHaptic(this)
-                setPanelMode(AiPanelMode.NONE)
-                listener.onAiPanelChanged(AiPanelMode.NONE)
-            }
-        })
-        aiPanelContainer.addView(headerRow)
-
-        val btnH = dp(if (land) 30 else 38)
-        val gap = dp(5)
-
-        val bodyRow = LinearLayout(context).apply {
-            orientation = HORIZONTAL
-            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
-        }
-
-        // Left column: Đầu / Cuối / Chọn hết
-        val leftCol = LinearLayout(context).apply {
-            orientation = VERTICAL
-            layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply {
-                rightMargin = gap
-            }
-        }
-        leftCol.addView(makeTextEditButton("Đầu", TextEditAction.MOVE_LINE_START, btnH, bottomGap = gap))
-        leftCol.addView(makeTextEditButton("Cuối", TextEditAction.MOVE_LINE_END, btnH, bottomGap = gap))
-        leftCol.addView(makeTextEditButton("Chọn hết", TextEditAction.SELECT_ALL, btnH))
-
-        // Center D-Pad: ▲ / (◀ Chọn ▶) / ▼
-        val centerCol = LinearLayout(context).apply {
-            orientation = VERTICAL
-            layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1.9f).apply {
-                rightMargin = gap
-            }
-        }
-        centerCol.addView(makeTextEditButton("▲", TextEditAction.MOVE_UP, btnH, repeatable = true, bottomGap = gap))
-        val midRow = LinearLayout(context).apply {
-            orientation = HORIZONTAL
-            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, btnH).apply {
-                bottomMargin = gap
-            }
-        }
-        val leftNavBtn = makeTextEditButton("◀", TextEditAction.MOVE_LEFT, btnH, repeatable = true).apply {
-            layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply { rightMargin = gap }
-        }
-        val selectBtn = makeTextEditButton("Chọn", TextEditAction.TOGGLE_SELECTION, btnH).apply {
-            layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, 1.15f).apply { rightMargin = gap }
-        }
-        textEditSelectBtn = selectBtn
-        updateTextEditSelectionButtonVisual()
-        val rightNavBtn = makeTextEditButton("▶", TextEditAction.MOVE_RIGHT, btnH, repeatable = true).apply {
-            layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, 1f)
-        }
-        midRow.addView(leftNavBtn)
-        midRow.addView(selectBtn)
-        midRow.addView(rightNavBtn)
-        centerCol.addView(midRow)
-        centerCol.addView(makeTextEditButton("▼", TextEditAction.MOVE_DOWN, btnH, repeatable = true))
-
-        // Right column: Cắt / Chép / Dán & ⌫
-        val rightCol = LinearLayout(context).apply {
-            orientation = VERTICAL
-            layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1.1f)
-        }
-        rightCol.addView(makeTextEditButton("Cắt", TextEditAction.CUT, btnH, bottomGap = gap))
-        rightCol.addView(makeTextEditButton("Chép", TextEditAction.COPY, btnH, bottomGap = gap))
-        val pasteDelRow = LinearLayout(context).apply {
-            orientation = HORIZONTAL
-            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, btnH)
-        }
-        pasteDelRow.addView(makeTextEditButton("Dán", TextEditAction.PASTE, btnH).apply {
-            layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply { rightMargin = gap }
-        })
-        pasteDelRow.addView(makeTextEditButton("⌫", TextEditAction.BACKSPACE, btnH, repeatable = true, bgColor = cKeyAlt).apply {
-            layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, 0.9f)
-        })
-        rightCol.addView(pasteDelRow)
-
-        bodyRow.addView(leftCol)
-        bodyRow.addView(centerCol)
-        bodyRow.addView(rightCol)
-        aiPanelContainer.addView(bodyRow)
-    }
-
-    private fun makeTextEditButton(
-        label: String,
-        action: TextEditAction,
-        heightPx: Int,
-        repeatable: Boolean = false,
-        bgColor: Int = cKeyBg,
-        bottomGap: Int = 0,
-    ): TextView {
-        val drawable = roundedDrawable(color = bgColor, radiusDp = 10f, strokeColor = ColorUtils.setAlphaComponent(cKeyBorder, 80))
-        return TextView(context).apply {
-            text = label
-            setTextColor(cTextPrimary)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-            setTypeface(null, Typeface.BOLD)
-            gravity = Gravity.CENTER
-            includeFontPadding = false
-            maxLines = 1
-            background = drawable
-            isClickable = true
-            isFocusable = false
-            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, heightPx).apply {
-                bottomMargin = bottomGap
-            }
-            setOnTouchListener { v, event ->
-                when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> {
-                        v.parent?.requestDisallowInterceptTouchEvent(true)
-                        drawable.setColor(cKeyPressed)
-                        v.invalidate()
-                        performKeyFeedback(v)
-                        listener.onTextEditAction(action)
-                        if (repeatable) {
-                            stopTextEditRepeat()
-                            val r = object : Runnable {
-                                override fun run() {
-                                    listener.onTextEditAction(action)
-                                    handler.postDelayed(this, 65L)
-                                }
-                            }
-                            textEditRepeatRunnable = r
-                            handler.postDelayed(r, 320L)
-                        }
-                        true
-                    }
-                    MotionEvent.ACTION_MOVE -> true
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        if (repeatable) stopTextEditRepeat()
-                        if (v === textEditSelectBtn) {
-                            updateTextEditSelectionButtonVisual()
-                        } else {
-                            drawable.setColor(bgColor)
-                            v.invalidate()
-                        }
-                        true
-                    }
-                    else -> true
-                }
-            }
-        }
-    }
-
-    private fun updateTextEditSelectionButtonVisual() {
-        val btn = textEditSelectBtn ?: return
-        btn.background = roundedDrawable(
-            color = if (selectionModeActive) cAccent else cKeyBg,
-            radiusDp = 10f,
-            strokeColor = if (selectionModeActive) cAccent else ColorUtils.setAlphaComponent(cKeyBorder, 80),
-        )
-        btn.setTextColor(if (selectionModeActive) Color.WHITE else cTextPrimary)
-        btn.invalidate()
-    }
-
-    private fun stopTextEditRepeat() {
-        textEditRepeatRunnable?.let { handler.removeCallbacks(it) }
-        textEditRepeatRunnable = null
-    }
-
     // ---- Live In-Keyboard Resize panel (keeps key grid visible below!) ----
 
     private fun renderResizePanel() {
@@ -3283,9 +3001,20 @@ class KbtrKeyboardView(
         )
     }
 
-    // ---- Clipboard panel (max 10 text + screenshots, 10-min TTL, toggleable) ----
+    // ---- Full-body frosted Clipboard panel (max 10 text + screenshots, 10-min TTL, toggleable) ----
 
     private fun renderClipboardPanel() {
+        val land = isLandscape()
+        val targetBodyH = if (lastKeyGridHeightPx > dp(120)) {
+            lastKeyGridHeightPx
+        } else {
+            dp(if (land) 168 else 246)
+        }
+        val rootCol = LinearLayout(context).apply {
+            orientation = VERTICAL
+            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, targetBodyH)
+        }
+
         val headerRow = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -3294,13 +3023,42 @@ class KbtrKeyboardView(
             }
         }
 
+        val backBtn = FrameLayout(context).apply {
+            isClickable = true
+            isFocusable = false
+            background = roundedDrawable(
+                color = cFrostedPillBg,
+                radiusDp = 15f,
+                strokeColor = cFrostedPillStroke,
+            )
+            addView(
+                ImageView(context).apply {
+                    scaleType = ImageView.ScaleType.CENTER
+                    setImageDrawable(
+                        KeyboardVectorIcons.create(KeyboardVectorIcons.IconKind.BACK, cTextPrimary, dp(16)),
+                    )
+                },
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                ),
+            )
+            layoutParams = LayoutParams(dp(30), dp(30)).apply { rightMargin = dp(8) }
+            setOnClickListener {
+                performKeyHaptic(this)
+                setPanelMode(AiPanelMode.NONE)
+                listener.onAiPanelChanged(AiPanelMode.NONE)
+            }
+        }
+
         clipboardHeaderCountView = TextView(context).apply {
-            text = "📋 Nhớ tạm (${clipboardEntries.size}/10 • 10p)"
+            text = "Bảng nhớ tạm (${clipboardEntries.size}/10 • 10p)"
             setTextColor(cTextPrimary)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
             setTypeface(null, Typeface.BOLD)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
+            applyWallpaperTextShadow(this)
             layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
         }
 
@@ -3309,7 +3067,11 @@ class KbtrKeyboardView(
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             setTypeface(null, Typeface.BOLD)
             setTextColor(if (clipboardEnabledState) Color.WHITE else cTextSecondary)
-            background = roundedDrawable(color = if (clipboardEnabledState) cGreen else cKeyBg, radiusDp = 12f)
+            background = roundedDrawable(
+                color = if (clipboardEnabledState) cGreen else cFrostedPillBg,
+                radiusDp = 12f,
+                strokeColor = if (clipboardEnabledState) null else cFrostedPillStroke,
+            )
             setPadding(dp(9), dp(4), dp(9), dp(4))
             layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, dp(26)).apply { rightMargin = dp(6) }
             setOnClickListener {
@@ -3323,39 +3085,31 @@ class KbtrKeyboardView(
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             setTextColor(Color.parseColor("#FCA5A5"))
             setTypeface(null, Typeface.BOLD)
-            background = roundedDrawable(color = cKeyBg, radiusDp = 12f)
+            background = roundedDrawable(
+                color = cFrostedPillBg,
+                radiusDp = 12f,
+                strokeColor = cFrostedPillStroke,
+            )
             setPadding(dp(8), dp(4), dp(8), dp(4))
-            layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, dp(26)).apply { rightMargin = dp(4) }
+            layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, dp(26))
             setOnClickListener {
                 performKeyHaptic(this)
                 listener.onClearClipboard()
             }
         }
 
-        val closeBtn = TextView(context).apply {
-            text = "✕"
-            setTextColor(cTextSecondary)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            gravity = Gravity.CENTER
-            setPadding(dp(8), dp(4), dp(4), dp(4))
-            setOnClickListener {
-                performKeyHaptic(this)
-                setPanelMode(AiPanelMode.NONE)
-                listener.onAiPanelChanged(AiPanelMode.NONE)
-            }
-        }
-
+        headerRow.addView(backBtn)
         headerRow.addView(clipboardHeaderCountView)
         headerRow.addView(clipboardTogglePill)
         headerRow.addView(clipboardClearBtn)
-        headerRow.addView(closeBtn)
-        aiPanelContainer.addView(headerRow)
+        rootCol.addView(headerRow)
 
         clipboardBodyContainer = LinearLayout(context).apply {
             orientation = VERTICAL
-            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f)
         }
-        aiPanelContainer.addView(clipboardBodyContainer)
+        rootCol.addView(clipboardBodyContainer)
+        aiPanelContainer.addView(rootCol)
         renderClipboardBody()
     }
 
@@ -3363,14 +3117,15 @@ class KbtrKeyboardView(
         if (!::clipboardBodyContainer.isInitialized) return
         clipboardBodyContainer.removeAllViews()
         if (::clipboardHeaderCountView.isInitialized) {
-            clipboardHeaderCountView.text = "📋 Nhớ tạm (${clipboardEntries.size}/10 • 10p)"
+            clipboardHeaderCountView.text = "Bảng nhớ tạm (${clipboardEntries.size}/10 • 10p)"
         }
         if (::clipboardTogglePill.isInitialized) {
             clipboardTogglePill.text = if (clipboardEnabledState) "Đang bật" else "Đã tắt"
             clipboardTogglePill.setTextColor(if (clipboardEnabledState) Color.WHITE else cTextSecondary)
             clipboardTogglePill.background = roundedDrawable(
-                color = if (clipboardEnabledState) cGreen else cKeyBg,
+                color = if (clipboardEnabledState) cGreen else cFrostedPillBg,
                 radiusDp = 12f,
+                strokeColor = if (clipboardEnabledState) null else cFrostedPillStroke,
             )
         }
         if (::clipboardClearBtn.isInitialized) {
@@ -3381,8 +3136,13 @@ class KbtrKeyboardView(
             val disabledCard = LinearLayout(context).apply {
                 orientation = VERTICAL
                 gravity = Gravity.CENTER
-                background = roundedDrawable(color = cKeyBg, radiusDp = 12f)
+                background = roundedDrawable(
+                    color = cFrostedPillBg,
+                    radiusDp = 12f,
+                    strokeColor = cFrostedPillStroke,
+                )
                 setPadding(dp(12), dp(14), dp(12), dp(14))
+                layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
             }
             disabledCard.addView(TextView(context).apply {
                 text = "Bảng nhớ tạm đang tắt."
@@ -3390,6 +3150,7 @@ class KbtrKeyboardView(
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
                 setTypeface(null, Typeface.BOLD)
                 gravity = Gravity.CENTER
+                applyWallpaperTextShadow(this)
             })
             disabledCard.addView(TextView(context).apply {
                 text = "Bật lại để lưu tối đa 10 văn bản & ảnh chụp màn hình (tự xóa sau 10 phút)."
@@ -3397,6 +3158,7 @@ class KbtrKeyboardView(
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
                 gravity = Gravity.CENTER
                 setPadding(0, dp(3), 0, dp(8))
+                applyWallpaperTextShadow(this)
             })
             disabledCard.addView(makeSmallButton("Bật bảng nhớ tạm", cAccent) {
                 listener.onToggleClipboardEnabled()
@@ -3409,7 +3171,7 @@ class KbtrKeyboardView(
             val permBar = LinearLayout(context).apply {
                 orientation = HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                background = roundedDrawable(color = cKeyBg, radiusDp = 10f, strokeColor = cAmber)
+                background = roundedDrawable(color = cFrostedPillBg, radiusDp = 10f, strokeColor = cAmber)
                 setPadding(dp(8), dp(6), dp(8), dp(6))
                 layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
                     bottomMargin = dp(6)
@@ -3419,6 +3181,7 @@ class KbtrKeyboardView(
                 text = "📸 Bật quyền Ảnh để tự lưu ảnh chụp màn hình"
                 setTextColor(cTextPrimary)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                applyWallpaperTextShadow(this)
                 layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
             })
             permBar.addView(makeSmallButton("Cấp quyền", cAccent) {
@@ -3440,7 +3203,7 @@ class KbtrKeyboardView(
 
         val nowMs = System.currentTimeMillis()
         val scroll = ScrollView(context).apply {
-            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, dp(if (isLandscape()) 105 else 178))
+            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f)
         }
         val grid = LinearLayout(context).apply { orientation = VERTICAL }
 
@@ -3463,7 +3226,7 @@ class KbtrKeyboardView(
                 }
                 val remainMin = ((ClipboardHistoryManager.TTL_MS - (nowMs - entry.createdAtMs)).coerceAtLeast(0L) / 60_000L) + 1L
                 val card = createClipboardCard(entry, remainMin).apply {
-                    layoutParams = LayoutParams(0, dp(if (isLandscape()) 74 else 88), 1f).apply {
+                    layoutParams = LayoutParams(0, dp(if (isLandscape()) 74 else 92), 1f).apply {
                         if (idx == 1) leftMargin = dp(6)
                     }
                 }
@@ -3478,9 +3241,9 @@ class KbtrKeyboardView(
     private fun createClipboardCard(entry: ClipboardEntry, remainMin: Long): View {
         val card = FrameLayout(context).apply {
             background = roundedDrawable(
-                color = cKeyBg,
-                radiusDp = 10f,
-                strokeColor = if (entry.type == ClipboardEntryType.IMAGE) cAccent else Color.parseColor("#334155"),
+                color = cFrostedPillBg,
+                radiusDp = 12f,
+                strokeColor = if (entry.type == ClipboardEntryType.IMAGE) cAccent else cFrostedPillStroke,
             )
             isClickable = true
             setOnClickListener {
@@ -3535,7 +3298,7 @@ class KbtrKeyboardView(
         } else {
             val body = LinearLayout(context).apply {
                 orientation = VERTICAL
-                setPadding(dp(8), dp(7), dp(22), dp(6))
+                setPadding(dp(9), dp(8), dp(24), dp(7))
                 layoutParams = FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT,
                     FrameLayout.LayoutParams.MATCH_PARENT,
@@ -3544,15 +3307,17 @@ class KbtrKeyboardView(
             body.addView(TextView(context).apply {
                 text = entry.text.orEmpty()
                 setTextColor(cTextPrimary)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 maxLines = 3
                 ellipsize = TextUtils.TruncateAt.END
+                applyWallpaperTextShadow(this)
                 layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f)
             })
             body.addView(TextView(context).apply {
                 text = "còn ${remainMin}p"
                 setTextColor(cTextSecondary)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
+                applyWallpaperTextShadow(this)
             })
             card.addView(body)
         }
@@ -3784,6 +3549,7 @@ class KbtrKeyboardView(
         shiftKeyView = null
         shiftKeyBg = null
         lastEnterView = null
+        lastEnterHintView = null
         lastEnterBg = null
         lastEnterRestingColor = cAccent
         keyGridContainer.removeAllViews()
@@ -4024,17 +3790,7 @@ class KbtrKeyboardView(
         })
         bottom.addView(makeSpaceKey(weight = 4.2f))
         bottom.addView(makeBackspaceKey(weight = 1.6f))
-        val (enterBtn, enterBg) = makeSpecialKeyWithBg(
-            label = currentImeActionLabel,
-            weight = 1.8f,
-            bgColor = cAccent,
-            soundFxType = AudioManager.FX_KEYPRESS_RETURN,
-        ) {
-            listener.onEnter()
-        }
-        lastEnterView = enterBtn
-        lastEnterBg = enterBg
-        bottom.addView(enterBtn)
+        bottom.addView(makeEnterKey(weight = 1.8f))
         keyGridContainer.addView(bottom)
     }
 
@@ -4060,6 +3816,7 @@ class KbtrKeyboardView(
                     longPressHint = ToolbarAndCommaPolicy.longPressHintForBottomKey(commaChar, showCommaKey = true),
                     weight = 0.85f,
                     allowSwipeDown = false,
+                    floatingOnWallpaper = true,
                     longPressMenuProvider = {
                         LongPressMenuSpec(
                             rows = listOf(
@@ -4113,6 +3870,7 @@ class KbtrKeyboardView(
                     baseChar = periodChar,
                     weight = 0.85f,
                     allowSwipeDown = false,
+                    floatingOnWallpaper = true,
                     longPressMenuProvider = {
                         LongPressMenuSpec(
                             rows = KeyGestureLogic.PERIOD_QUICK_PUNCTUATION_ROWS.map { symRow ->
@@ -4132,18 +3890,159 @@ class KbtrKeyboardView(
                 ),
             )
         }
-        val (enterBtn, enterBg) = makeSpecialKeyWithBg(
-            label = currentImeActionLabel,
-            weight = 1.55f,
-            bgColor = cAccent,
-            soundFxType = AudioManager.FX_KEYPRESS_RETURN,
-        ) {
-            listener.onEnter()
-        }
-        lastEnterView = enterBtn
-        lastEnterBg = enterBg
-        row.addView(enterBtn)
+        row.addView(makeEnterKey(weight = 1.55f))
         return row
+    }
+
+    private fun makeEnterKey(weight: Float): View {
+        val bgDrawable = roundedDrawable(
+            color = cAccent,
+            radiusDp = keyCornerRadiusF(),
+            strokeColor = null,
+        )
+        val hGap = dp(keyGapHorizontalDp())
+        val vGap = keyVerticalInsetPx()
+        val insetBg = InsetDrawable(bgDrawable, hGap, vGap, hGap, vGap)
+
+        val primaryTv = TextView(context).apply {
+            text = currentImeActionLabel
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (isLandscape()) 13f else 14.5f)
+            typeface = resolveKeyBoldTypeface()
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+        }
+        val hintTv = TextView(context).apply {
+            text = "↵"
+            setTextColor(0xD9FFFFFF.toInt())
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (isLandscape()) 8.5f else 9.5f)
+            typeface = resolveKeyBoldTypeface()
+            includeFontPadding = false
+            gravity = Gravity.TOP or Gravity.END
+            setPadding(0, dp(2), dp(6), 0)
+            visibility = View.GONE
+        }
+
+        lastEnterView = primaryTv
+        lastEnterHintView = hintTv
+        lastEnterBg = bgDrawable
+
+        val container = FrameLayout(context).apply {
+            background = insetBg
+            layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, weight)
+            isClickable = true
+            isFocusable = false
+            addView(
+                primaryTv,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                ),
+            )
+            addView(
+                hintTv,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                ),
+            )
+        }
+
+        var longPressMenuActive = false
+        var myLongPressRunnable: Runnable? = null
+
+        container.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    flushPendingCharKey()
+                    longPressMenuActive = false
+                    v.parent?.requestDisallowInterceptTouchEvent(true)
+                    bgDrawable.setColor(cKeyPressed)
+                    v.invalidate()
+                    performKeyFeedback(v, AudioManager.FX_KEYPRESS_RETURN)
+
+                    val spec = EnterKeyPolicy.resolveVisualSpec(
+                        imeOptions = currentImeOptions,
+                        shiftState = currentShift,
+                        activeInternalTarget = activeInternalTarget,
+                        liveSyncState = liveSyncState,
+                    )
+                    if (spec.enableLongPressNewline) {
+                        cancelDigitLongPress()
+                        val delayMs = KbtrSettingsBounds.clampLongPressDelayMs(currentSettings.longPressDelayMs).toLong()
+                        val r = Runnable {
+                            longPressMenuActive = true
+                            performKeyHaptic(v)
+                            val rect = keyAnchorRect(v)
+                            popupRenderer.showLongPressMenu(
+                                owner = v,
+                                anchorLeft = rect.left,
+                                anchorTop = rect.top,
+                                anchorWidth = rect.width(),
+                                anchorHeight = rect.height(),
+                                containerWidth = width.toFloat(),
+                                rows = listOf(listOf(PopupCell(id = "newline", label = "↵"))),
+                                initialRow = 0,
+                                initialCol = 0,
+                            )
+                            invalidate()
+                        }
+                        myLongPressRunnable = r
+                        activeLongPressRunnable = r
+                        handler.postDelayed(r, delayMs)
+                    }
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (longPressMenuActive) {
+                        val origin = originInSelf(v)
+                        popupRenderer.updateLongPressFinger(origin.x + event.x, origin.y + event.y)
+                        if (popupRenderer.selectionChangedOnLastMove) {
+                            performKeyHaptic(v)
+                        }
+                        invalidate()
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    myLongPressRunnable?.let {
+                        handler.removeCallbacks(it)
+                        if (activeLongPressRunnable === it) activeLongPressRunnable = null
+                    }
+                    myLongPressRunnable = null
+                    bgDrawable.setColor(lastEnterRestingColor)
+                    v.invalidate()
+                    if (longPressMenuActive) {
+                        val selected = popupRenderer.finishLongPressMenu()
+                        longPressMenuActive = false
+                        invalidate()
+                        if (selected?.id == "newline") {
+                            listener.onInsertNewline()
+                        }
+                    } else {
+                        listener.onEnter()
+                    }
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    myLongPressRunnable?.let {
+                        handler.removeCallbacks(it)
+                        if (activeLongPressRunnable === it) activeLongPressRunnable = null
+                    }
+                    myLongPressRunnable = null
+                    if (longPressMenuActive) {
+                        popupRenderer.finishLongPressMenu()
+                        longPressMenuActive = false
+                        invalidate()
+                    }
+                    bgDrawable.setColor(lastEnterRestingColor)
+                    v.invalidate()
+                    true
+                }
+                else -> true
+            }
+        }
+        return container
     }
 
     private fun makeSpaceKey(weight: Float): TextView {
@@ -4166,6 +4065,7 @@ class KbtrKeyboardView(
             gravity = Gravity.CENTER
             includeFontPadding = false
             background = insetBg
+            applyWallpaperTextShadow(this)
             layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, weight)
             isClickable = true
             isFocusable = false
@@ -4238,29 +4138,17 @@ class KbtrKeyboardView(
     private fun updateEnterKeyVisual() {
         val enterBtn = lastEnterView ?: return
         val bg = lastEnterBg
-        if (activeInternalTarget == InternalInputTarget.DRAFT_TRANSLATE) {
-            when (liveSyncState) {
-                LiveSyncVisualState.TYPING_WAIT, LiveSyncVisualState.DIRTY_MANUAL, LiveSyncVisualState.ERROR -> {
-                    enterBtn.text = "Dịch"
-                    lastEnterRestingColor = cAccent
-                    bg?.setColor(cAccent)
-                }
-                LiveSyncVisualState.SYNCED -> {
-                    enterBtn.text = "Gửi"
-                    lastEnterRestingColor = cGreen
-                    bg?.setColor(cGreen)
-                }
-                else -> {
-                    enterBtn.text = currentImeActionLabel
-                    lastEnterRestingColor = cAccent
-                    bg?.setColor(cAccent)
-                }
-            }
-        } else {
-            enterBtn.text = currentImeActionLabel
-            lastEnterRestingColor = cAccent
-            bg?.setColor(cAccent)
-        }
+        val spec = EnterKeyPolicy.resolveVisualSpec(
+            imeOptions = currentImeOptions,
+            shiftState = currentShift,
+            activeInternalTarget = activeInternalTarget,
+            liveSyncState = liveSyncState,
+        )
+        val restingColor = if (spec.restingUseGreen) cGreen else cAccent
+        enterBtn.text = spec.primaryLabel
+        lastEnterHintView?.visibility = if (spec.showNewlineCornerHint) View.VISIBLE else View.GONE
+        lastEnterRestingColor = restingColor
+        bg?.setColor(restingColor)
         enterBtn.invalidate()
     }
 
@@ -4290,9 +4178,12 @@ class KbtrKeyboardView(
         extraLeftInsetPx: Int = 0,
         extraRightInsetPx: Int = 0,
         allowSwipeDown: Boolean = true,
+        floatingOnWallpaper: Boolean = false,
         longPressMenuProvider: (() -> LongPressMenuSpec)? = null,
     ): View {
-        val bgDrawable = roundedDrawable(cKeyBg, radiusDp = keyCornerRadiusF(), strokeColor = keyBorderColorOrNull())
+        val restingBgColor = if (floatingOnWallpaper && hasActiveWallpaper()) Color.TRANSPARENT else cKeyBg
+        val restingBorder = if (floatingOnWallpaper && hasActiveWallpaper()) null else keyBorderColorOrNull()
+        val bgDrawable = roundedDrawable(restingBgColor, radiusDp = keyCornerRadiusF(), strokeColor = restingBorder)
         val hGap = dp(keyGapHorizontalDp())
         val vGap = keyVerticalInsetPx()
         val insetBg = InsetDrawable(bgDrawable, hGap + extraLeftInsetPx, vGap, hGap + extraRightInsetPx, vGap)
@@ -4309,6 +4200,7 @@ class KbtrKeyboardView(
             typeface = resolveKeyTypeface()
             gravity = Gravity.CENTER
             includeFontPadding = false
+            applyWallpaperTextShadow(this)
         }
         if (isAlpha) {
             alphaKeyViews.add(labelTv to baseChar.lowercaseChar())
@@ -4335,6 +4227,7 @@ class KbtrKeyboardView(
                     includeFontPadding = false
                     gravity = Gravity.TOP or Gravity.END
                     setPadding(0, dp(2), dp(5), 0)
+                    applyWallpaperTextShadow(this)
                 }
                 addView(
                     hintTv,
@@ -4407,7 +4300,7 @@ class KbtrKeyboardView(
                             myLongPressRunnable = null
                             popupRenderer.dismissTapPreview(v)
                             hintTv?.setTextColor(cTextSecondary)
-                            bgDrawable.setColor(cKeyBg)
+                            bgDrawable.setColor(restingBgColor)
                             v.invalidate()
                             invalidate()
                             val emitChar = if (isAlpha && currentShift != ShiftState.OFF) {
@@ -4491,7 +4384,7 @@ class KbtrKeyboardView(
                     myLongPressRunnable = null
                     if (pendingCharKeyOwner === v) clearPendingCharKey()
                     hintTv?.setTextColor(cTextSecondary)
-                    bgDrawable.setColor(cKeyBg)
+                    bgDrawable.setColor(restingBgColor)
                     v.invalidate()
                     if (longPressMenuActive) {
                         val selected = popupRenderer.finishLongPressMenu()
@@ -4538,7 +4431,7 @@ class KbtrKeyboardView(
                     }
                     keyCommitted = true
                     hintTv?.setTextColor(cTextSecondary)
-                    bgDrawable.setColor(cKeyBg)
+                    bgDrawable.setColor(restingBgColor)
                     v.invalidate()
                     invalidate()
                     true
@@ -4588,7 +4481,7 @@ class KbtrKeyboardView(
         val bgDrawable = roundedDrawable(
             color = bgColor,
             radiusDp = keyCornerRadiusF(),
-            strokeColor = if (isAccentKey) null else keyBorderColorOrNull(),
+            strokeColor = if (isAccentKey || hasActiveWallpaper()) null else keyBorderColorOrNull(),
         )
         val hGap = dp(keyGapHorizontalDp())
         val vGap = keyVerticalInsetPx()
@@ -4601,6 +4494,7 @@ class KbtrKeyboardView(
             gravity = Gravity.CENTER
             includeFontPadding = false
             background = insetBg
+            if (!isAccentKey) applyWallpaperTextShadow(this)
             layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, weight)
             isClickable = true
             isFocusable = false
@@ -4644,7 +4538,11 @@ class KbtrKeyboardView(
     }
 
     private fun makeBackspaceKey(weight: Float): TextView {
-        val bgDrawable = roundedDrawable(cKeyAlt, radiusDp = keyCornerRadiusF(), strokeColor = keyBorderColorOrNull())
+        val bgDrawable = roundedDrawable(
+            cKeyAlt,
+            radiusDp = keyCornerRadiusF(),
+            strokeColor = if (hasActiveWallpaper()) null else keyBorderColorOrNull(),
+        )
         val hGap = dp(keyGapHorizontalDp())
         val vGap = keyVerticalInsetPx()
         val insetBg = InsetDrawable(bgDrawable, hGap, vGap, hGap, vGap)
@@ -4661,6 +4559,7 @@ class KbtrKeyboardView(
             gravity = Gravity.CENTER
             includeFontPadding = false
             background = insetBg
+            applyWallpaperTextShadow(this)
             layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, weight)
             isClickable = true
             isFocusable = false
@@ -4909,7 +4808,6 @@ class KbtrKeyboardView(
     override fun onDetachedFromWindow() {
         cancelDigitLongPress()
         cancelToolDrag()
-        stopTextEditRepeat()
         dismissAllPopups()
         globeLongPressRunnable?.let { handler.removeCallbacks(it) }
         globeLongPressRunnable = null

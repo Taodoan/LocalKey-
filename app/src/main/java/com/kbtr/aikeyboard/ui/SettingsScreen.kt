@@ -152,16 +152,14 @@ fun SettingsScreen() {
                 )
 
                 val matches = remember(langQuery) {
-                    LanguageCatalog.search(langQuery, includeAutoPartner = true).take(14)
+                    LanguageCatalog.search(langQuery, includeAutoPartner = false).take(14)
                 }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(matches) { opt ->
                         FilterChip(
                             selected = settings.targetLanguage == opt.code,
                             onClick = { prefs.setTargetLanguage(opt.code) },
-                            label = {
-                                Text(if (opt.code == LanguageCatalog.AUTO_PARTNER_CODE) "🤖 Auto theo đối phương" else "${opt.flag} ${opt.nameVi}")
-                            },
+                            label = { Text("${opt.flag} ${opt.nameVi}") },
                         )
                     }
                 }
@@ -177,22 +175,6 @@ fun SettingsScreen() {
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                 )
-
-                Text(
-                    "Ngôn ngữ để bạn đọc tin nhắn đến:",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Medium,
-                )
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(listOf("vi", "en", "zh-Hans", "ja", "ko")) { code ->
-                        val opt = LanguageCatalog.findByCode(code) ?: return@items
-                        FilterChip(
-                            selected = settings.readingLanguage == code,
-                            onClick = { prefs.setReadingLanguage(code) },
-                            label = { Text("${opt.flag} ${opt.nameVi}") },
-                        )
-                    }
-                }
             }
         }
 

@@ -1,11 +1,8 @@
 package com.kbtr.aikeyboard.ui
 
-import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.provider.Settings
-import android.view.accessibility.AccessibilityManager
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
@@ -62,10 +59,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.kbtr.aikeyboard.context.KbtrAccessibilityService
 
-fun isKbtrReady(imeEnabled: Boolean, imeSelected: Boolean, a11yEnabled: Boolean): Boolean =
-    imeEnabled && imeSelected && a11yEnabled
+fun isKbtrReady(imeEnabled: Boolean, imeSelected: Boolean): Boolean =
+    imeEnabled && imeSelected
 
 @Composable
 fun SetupStatusBanner(
@@ -77,21 +73,19 @@ fun SetupStatusBanner(
 
     var isImeEnabled by remember { mutableStateOf(checkImeEnabled(context)) }
     var isImeSelected by remember { mutableStateOf(checkImeSelected(context)) }
-    var isA11yEnabled by remember { mutableStateOf(checkAccessibilityEnabled(context)) }
 
     DisposableEffect(lifecycleOwner) {
         val obs = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 isImeEnabled = checkImeEnabled(context)
                 isImeSelected = checkImeSelected(context)
-                isA11yEnabled = checkAccessibilityEnabled(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(obs)
         onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
     }
 
-    val ready = isKbtrReady(isImeEnabled, isImeSelected, isA11yEnabled)
+    val ready = isKbtrReady(isImeEnabled, isImeSelected)
     var expanded by remember(ready) { mutableStateOf(!ready) }
 
     val readyBg = if (isDark) Color(0xFF064E3B).copy(alpha = 0.55f) else Color(0xFFECFDF5)
@@ -122,7 +116,7 @@ fun SetupStatusBanner(
                     text = if (ready) {
                         "✅ Bàn phím Kbtr đã sẵn sàng"
                     } else {
-                        "Thiết lập nhanh (3 bước)"
+                        "Thiết lập nhanh (2 bước)"
                     },
                     style = if (ready && !expanded) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
@@ -163,65 +157,6 @@ fun SetupStatusBanner(
                             imm.showInputMethodPicker()
                         },
                     )
-
-                    SetupStepRow(
-                        done = isA11yEnabled,
-                        title = "3. Bật Đọc ngữ cảnh Chat",
-                        subtitle = "Tự đọc tin nhắn đối phương để dịch chuẩn xưng hô & gợi ý trả lời",
-                        buttonLabel = if (isA11yEnabled) "Đã bật" else "Bật Trợ năng",
-                        onClick = {
-                            context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                        },
-                    )
-
-                    if (!isA11yEnabled) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0xFF2D2212))
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(
-                                text = "Nếu Android báo \"Ứng dụng đã bị từ chối cấp quyền\":",
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFFFBBF24),
-                            )
-                            Text(
-                                text = "• Bước A: Bấm nút [Gỡ hạn chế] bên dưới → chạm dấu 3 chấm (⋮) góc trên phải (hoặc kéo xuống cuối trên Xiaomi / HyperOS) → chọn \"Cho phép cài đặt bị hạn chế\".\n• Bước B: Quay lại bấm [Bật Trợ năng] → Ứng dụng đã tải xuống → Kbtr AI Keyboard → Bật.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFFFDE68A),
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                OutlinedButton(
-                                    onClick = {
-                                        context.startActivity(
-                                            Intent(
-                                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                                Uri.parse("package:${context.packageName}"),
-                                            ),
-                                        )
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    Text("1. Gỡ hạn chế")
-                                }
-                                Button(
-                                    onClick = {
-                                        context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    Text("2. Bật Trợ năng")
-                                }
-                            }
-                        }
-                    }
                 }
             }
         }
@@ -292,7 +227,7 @@ fun PlaygroundScreen() {
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    text = "Chạm vào ô nhập tin nhắn bên dưới để mở bàn phím Kbtr, bấm [🌐] đổi nhanh VI / EN / 拼音, bấm [Dịch] để gõ tự dịch đồng bộ kiểu Gboard, hoặc bấm [💬 Chat] để đọc ngữ cảnh và gợi ý trả lời!",
+                    text = "Chạm vào ô nhập tin nhắn bên dưới để mở bàn phím Kbtr, bấm [🌐] đổi nhanh VI / EN / 拼音, hoặc bấm [Dịch] để gõ tự dịch đồng bộ kiểu Gboard!",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -412,13 +347,4 @@ private fun checkImeEnabled(context: Context): Boolean {
 private fun checkImeSelected(context: Context): Boolean {
     val current = Settings.Secure.getString(context.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD).orEmpty()
     return current.startsWith(context.packageName)
-}
-
-private fun checkAccessibilityEnabled(context: Context): Boolean {
-    val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager ?: return false
-    val enabled = am.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
-    return enabled.any {
-        it.resolveInfo?.serviceInfo?.packageName == context.packageName &&
-            it.resolveInfo?.serviceInfo?.name == KbtrAccessibilityService::class.java.name
-    }
 }

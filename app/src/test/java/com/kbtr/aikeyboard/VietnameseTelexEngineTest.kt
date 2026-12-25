@@ -110,14 +110,14 @@ class VietnameseTelexEngineTest {
         val englishWords = listOf(
             "antigravity", "android", "server", "browser", "world", "windows",
             "tool", "book", "google", "format", "firefox", "testing", "discord",
-            "github", "genshin", "keyboard", "coffee", "update", "password",
+            "github", "genshin", "keyboard", "update",
             "part", "sort", "port", "art", "cart", "smart", "start", "short",
             "sport", "report", "support", "press", "stress", "script", "stream",
             "spring", "strong", "screen", "status", "system", "software",
-            "hardware", "developer", "design", "error", "offer", "main", "mail",
+            "hardware", "developer", "design", "main", "mail",
             "rain", "wait", "audio", "auto", "youtube", "build", "coin", "point",
             "voice", "email", "play", "bro", "wifi", "chat", "link", "file",
-            "video", "model", "token", "prompt", "offline", "online",
+            "video", "model", "token", "prompt", "online",
             "minecraft", "valorant",
         )
         for (word in englishWords) {
@@ -282,5 +282,32 @@ class VietnameseTelexEngineTest {
         assertEquals("ab", c.backspace(false))
         assertEquals("a", c.backspace(false))
         assertNull(c.backspace(false))
+    }
+
+    @Test
+    fun doubleTapToneUndoMatchesStandardTelex() {
+        val cases = listOf(
+            "Neff" to "Nef",
+            "Neffer" to "Nefer",
+            "neff" to "nef",
+            "neffer" to "nefer",
+            "neffr" to "nefr",
+            "neffrr" to "nefrr",
+            "caff" to "caf",
+            "caffe" to "cafe",
+            "herro" to "hero",
+            "sorra" to "sora",
+            "vissa" to "visa",
+            "tess" to "tes",
+            "tesst" to "test",
+            "cofffee" to "coffee",
+            "offfer" to "offer",
+            "offfline" to "offline",
+            "passsword" to "password",
+            "errror" to "error",
+        )
+        for ((input, expected) in cases) {
+            assertEquals("Standard Telex undo failed for '$input'", expected, VietnameseTelexEngine.transform(input))
+        }
     }
 }

@@ -7,6 +7,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.view.View
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 
@@ -55,6 +56,12 @@ class KeyPopupCanvasRenderer(private val density: Float) {
     private var menuPadding: Float = dp(5f)
     private var selectedRow: Int = -1
     private var selectedCol: Int = -1
+    private var menuAnchorBottom: Float = 0f
+    private var menuInitialRow: Int = -1
+    private var menuInitialCol: Int = -1
+    private var menuStartFingerX: Float = Float.NaN
+    private var menuStartFingerY: Float = Float.NaN
+    private var menuFingerSlid: Boolean = false
 
     var selectionChangedOnLastMove: Boolean = false
         private set
@@ -126,9 +133,12 @@ class KeyPopupCanvasRenderer(private val density: Float) {
         val menuW = cellW * cols + pad * 2f
         val menuH = cellH * nonEmptyRows.size + pad * 2f
 
+        val safeRow = initialRow.coerceIn(0, nonEmptyRows.lastIndex)
+        val safeCol = initialCol.coerceIn(0, nonEmptyRows[safeRow].lastIndex)
         val centerX = anchorLeft + anchorWidth * 0.5f
         val maxLeft = max(margin, containerWidth - margin - menuW)
-        val left = (centerX - menuW * 0.5f).coerceIn(margin, maxLeft)
+        val initialCellCenterOffset = pad + (safeCol + 0.5f) * cellW
+        val left = (centerX - initialCellCenterOffset).coerceIn(margin, maxLeft)
         val top = (anchorTop - dp(6f) - menuH).coerceAtLeast(dp(2f))
 
         activeMenuOwner = owner
@@ -137,10 +147,14 @@ class KeyPopupCanvasRenderer(private val density: Float) {
         menuCellWidth = cellW
         menuCellHeight = cellH
         menuPadding = pad
+        menuAnchorBottom = anchorTop + anchorHeight
+        menuInitialRow = safeRow
+        menuInitialCol = safeCol
+        menuStartFingerX = Float.NaN
+        menuStartFingerY = Float.NaN
+        menuFingerSlid = false
         menuRect.set(left, top, left + menuW, top + menuH)
 
-        val safeRow = initialRow.coerceIn(0, nonEmptyRows.lastIndex)
-        val safeCol = initialCol.coerceIn(0, nonEmptyRows[safeRow].lastIndex)
         selectedRow = safeRow
         selectedCol = safeCol
         selectionChangedOnLastMove = false
@@ -151,18 +165,34 @@ class KeyPopupCanvasRenderer(private val density: Float) {
             selectionChangedOnLastMove = false
             return null
         }
+        if (menuStartFingerX.isNaN()) {
+            menuStartFingerX = inContainerX
+            menuStartFingerY = inContainerY
+        }
+        if (!menuFingerSlid) {
+            if (hypot(inContainerX - menuStartFingerX, inContainerY - menuStartFingerY) < dp(10f)) {
+                selectedRow = menuInitialRow
+                selectedCol = menuInitialCol
+                selectionChangedOnLastMove = false
+                return currentSelectedCell()
+            }
+            menuFingerSlid = true
+        }
         val prevRow = selectedRow
         val prevCol = selectedCol
+        val popupContentBottom = menuRect.bottom - menuPadding
+        val bottomMargin = maxOf(dp(40f), (menuAnchorBottom - popupContentBottom) + dp(36f))
         val hit = KeyGestureLogic.resolvePopupCellIndex(
             fingerX = inContainerX,
             fingerY = inContainerY,
             popupRectLeft = menuRect.left + menuPadding,
             popupRectTop = menuRect.top + menuPadding,
             popupRectRight = menuRect.right - menuPadding,
-            popupRectBottom = menuRect.bottom - menuPadding,
+            popupRectBottom = popupContentBottom,
             rowCount = menuRows.size,
             colCount = menuColCount,
-            cancelMarginPx = dp(32f),
+            cancelMarginPx = dp(40f),
+            bottomMarginPx = bottomMargin,
         )
         if (hit == null) {
             selectedRow = -1
@@ -325,6 +355,12 @@ class KeyPopupCanvasRenderer(private val density: Float) {
         activeMenuOwner = null
         menuRows = emptyList()
         menuColCount = 0
+        menuAnchorBottom = 0f
+        menuInitialRow = -1
+        menuInitialCol = -1
+        menuStartFingerX = Float.NaN
+        menuStartFingerY = Float.NaN
+        menuFingerSlid = false
         selectedRow = -1
         selectedCol = -1
         selectionChangedOnLastMove = false

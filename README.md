@@ -4,19 +4,19 @@ Android AI keyboard (`com.kbtr.aikeyboard`, v1.7) built for fast native typing, 
 
 ## Key Features
 
-- **120Hz Native Android IME**: Built strictly with native Android `View` components (no Jetpack Compose inside the IME service) for smooth, low-latency touch response.
-- **Vietnamese Telex Engine**: Cursor-aware whole-buffer Telex editing with delayed end-of-syllable modifiers and phonotactics validation with automatic English word restore.
-- **Live Chat Translation & Contextual Replies**: Reads visible chat context via Android Accessibility Service with ML Kit OCR support to translate and suggest replies inline.
-- **Offline & Online AI**: Runs local `.gguf` models on-device using `llamacpp-kotlin` (`llama.cpp`), alongside configurable online LLM API providers.
+- **120Hz Native Android IME**: Built strictly with native Android `View` components (no Jetpack Compose inside the IME service, no Accessibility Service — banking-app safe), integrated `↵` newline on Send/Action key (Shift flip + long-press), and responsive long-press symbol popups.
+- **Vietnamese Telex & Pinyin Input**: Standard UniKey/Gboard double-tap tone undo, cursor-aware whole-buffer Telex editing with delayed end-of-syllable modifiers, phonotactics validation, and Simplified Chinese Pinyin candidate bar.
+- **Live AI Translate Strip**: Gboard-style frosted translucent translate bar above the toolbar with live sync to the host chat box and automatic segment detach when tapping back into chat.
+- **Offline & Online AI**: Runs local `.gguf` models on-device using `llamacpp-kotlin` (`llama.cpp`, default `n_ctx = 2048`, dynamic `max_tokens`, 4B Quality ↔ 1.7B Low-RAM profile switching, Vietnamese spelling & cultural glossary post-processing), alongside configurable online OpenAI-compatible/Gemini providers.
 - **Persistent Model Storage**: Supports user-selected SAF folders and shared `MediaStore.Downloads` (`Download/KbtrModels`) so downloaded `.gguf` models persist across reinstalls.
-- **Customization & Utilities**: Gboard-style categorized settings app (Jetpack Compose + Material 3), custom themes/wallpapers, one-handed mode, emoji catalog, and clipboard history.
+- **Gboard-Style Themes & Clipboard**: Custom photo-theme gallery with frosted/borderless keys, toolbar 1-tap quick clipboard suggestion chip, full-body frosted clipboard panel with text + screenshot capture and anti-zombie deletion, one-handed mode, and emoji catalog.
 
 ## Tech Stack
 
 - **Language & Build**: Kotlin, Gradle Kotlin DSL, JDK 17
 - **Android SDK**: `minSdk 28`, `targetSdk 35`, `compileSdk 36` (`arm64-v8a`, `x86_64`)
 - **UI**: Native Android Views (IME) + Jetpack Compose / Material 3 (Settings app)
-- **AI / ML**: `io.github.ljcamargo:llamacpp-kotlin:0.4.0`, `com.google.mlkit:text-recognition:16.0.1`, OkHttp 4.12
+- **AI / ML**: `io.github.ljcamargo:llamacpp-kotlin:0.4.0`, OkHttp 4.12
 - **Async & Serialization**: Kotlin Coroutines, `kotlinx-serialization-json`
 
 ## Build & Test

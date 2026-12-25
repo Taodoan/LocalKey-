@@ -70,23 +70,26 @@ object LanguageCatalog {
         LanguageOption("yue", "Tiếng Quảng Đông", "廣東話", "Cantonese", "🇭🇰"),
     )
 
-    val TARGET_OPTIONS: List<LanguageOption> = listOf(AUTO_PARTNER) + ALL_LANGUAGES
+    val TARGET_OPTIONS: List<LanguageOption> = ALL_LANGUAGES
 
     val DEFAULT_FAVORITES: List<String> = listOf("en", "zh-Hans", "ja", "ko", "vi", "th")
 
     fun findByCode(code: String): LanguageOption? {
-        if (code == AUTO_PARTNER_CODE) return AUTO_PARTNER
+        if (code == AUTO_PARTNER_CODE) return findByCode("en")
         return ALL_LANGUAGES.firstOrNull { it.code.equals(code, ignoreCase = true) }
     }
 
     fun resolveDisplayName(code: String, customLanguage: String): String {
-        if (code == AUTO_PARTNER_CODE) return "Theo đối phương"
+        if (code == AUTO_PARTNER_CODE) return findByCode("en")?.nameVi ?: "Tiếng Anh"
         if (code == CUSTOM_CODE) return customLanguage.ifBlank { "Tùy chỉnh" }
         return findByCode(code)?.nameVi ?: code
     }
 
     fun resolveShortLabel(code: String, customLanguage: String): String {
-        if (code == AUTO_PARTNER_CODE) return "Theo đối phương"
+        if (code == AUTO_PARTNER_CODE) {
+            val en = findByCode("en") ?: return "Tiếng Anh"
+            return "${en.flag} ${en.nameVi.removePrefix("Tiếng ")}"
+        }
         if (code == CUSTOM_CODE) return customLanguage.ifBlank { "Tùy chỉnh" }
         val found = findByCode(code) ?: return code
         return "${found.flag} ${found.nameVi.removePrefix("Tiếng ")}"
@@ -98,8 +101,7 @@ object LanguageCatalog {
         fallbackCode: String = "en",
     ): String {
         if (code == AUTO_PARTNER_CODE) {
-            val fallback = findByCode(fallbackCode)?.promptName ?: "English"
-            return "the exact same language used by the chat partner in the conversation context (if there is no partner context or the context is ambiguous, default to $fallback)"
+            return findByCode(fallbackCode)?.promptName ?: "English"
         }
         if (code == CUSTOM_CODE) {
             return customLanguage.ifBlank { "English" }
@@ -107,8 +109,8 @@ object LanguageCatalog {
         return findByCode(code)?.promptName ?: customLanguage.ifBlank { "English" }
     }
 
-    fun search(query: String, includeAutoPartner: Boolean): List<LanguageOption> {
-        val base = if (includeAutoPartner) TARGET_OPTIONS else ALL_LANGUAGES
+    fun search(query: String, includeAutoPartner: Boolean = false): List<LanguageOption> {
+        val base = if (includeAutoPartner) listOf(AUTO_PARTNER) + ALL_LANGUAGES else ALL_LANGUAGES
         val q = query.trim().lowercase()
         if (q.isEmpty()) return base
         return base.filter {

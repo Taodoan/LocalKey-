@@ -41,15 +41,11 @@ class HomeHubAndSettingsNavigationTest {
     }
 
     @Test
-    fun setupBannerReadinessRequiresAllThreePermissions() {
-        assertTrue(isKbtrReady(imeEnabled = true, imeSelected = true, a11yEnabled = true))
-        assertFalse(isKbtrReady(imeEnabled = false, imeSelected = true, a11yEnabled = true))
-        assertFalse(isKbtrReady(imeEnabled = true, imeSelected = false, a11yEnabled = true))
-        assertFalse(isKbtrReady(imeEnabled = true, imeSelected = true, a11yEnabled = false))
-        assertFalse(isKbtrReady(imeEnabled = false, imeSelected = false, a11yEnabled = true))
-        assertFalse(isKbtrReady(imeEnabled = false, imeSelected = true, a11yEnabled = false))
-        assertFalse(isKbtrReady(imeEnabled = true, imeSelected = false, a11yEnabled = false))
-        assertFalse(isKbtrReady(imeEnabled = false, imeSelected = false, a11yEnabled = false))
+    fun setupBannerReadinessRequiresTwoPermissions() {
+        assertTrue(isKbtrReady(imeEnabled = true, imeSelected = true))
+        assertFalse(isKbtrReady(imeEnabled = false, imeSelected = true))
+        assertFalse(isKbtrReady(imeEnabled = true, imeSelected = false))
+        assertFalse(isKbtrReady(imeEnabled = false, imeSelected = false))
     }
 
     @Test
@@ -78,7 +74,7 @@ class HomeHubAndSettingsNavigationTest {
         val viDefault = KbtrSettings()
         val s1 = HomeHubSummaryFormatter.formatLanguagesSummary(viDefault)
         assertTrue(s1.contains("VI Telex"))
-        assertTrue(s1.contains("Theo đối phương"))
+        assertTrue(s1.contains("Tiếng Anh"))
         assertTrue(s1.contains(TranslationTone.NATURAL_CHAT.shortLabel))
 
         val enPolite = KbtrSettings(

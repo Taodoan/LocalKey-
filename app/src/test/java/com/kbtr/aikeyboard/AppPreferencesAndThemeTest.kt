@@ -257,7 +257,7 @@ class AppPreferencesAndThemeTest {
 
         val defaults = prefs.settings.value
         assertEquals(6, defaults.offlineThreads)
-        assertEquals(512, defaults.offlineContextSize)
+        assertEquals(2048, defaults.offlineContextSize)
         assertEquals(20, defaults.autoUnloadMinutes)
         assertEquals("", defaults.offlineModelTreeUri)
         assertTrue(defaults.prewarmOfflineOnStartup)
@@ -314,6 +314,23 @@ class AppPreferencesAndThemeTest {
     }
 
     @Test
+    fun v18OfflineContextMigrationUpgrades512To2048Idempotently() {
+        val legacyStore = InMemoryKeyValueStore()
+        legacyStore.edit().putInt("offline_ctx", 512).apply()
+        val migrated = AppPreferences.createForTesting(legacyStore)
+        assertEquals(2048, migrated.settings.value.offlineContextSize)
+        assertTrue(legacyStore.getBoolean("migrated_v18_offline_ctx_2048", false))
+
+        // After migration, an explicit user choice of 512 or 1024 must be respected
+        migrated.setOfflineContextSize(512)
+        assertEquals(512, AppPreferences.createForTesting(legacyStore).settings.value.offlineContextSize)
+
+        val customCtxStore = InMemoryKeyValueStore()
+        customCtxStore.edit().putInt("offline_ctx", 4096).apply()
+        assertEquals(4096, AppPreferences.createForTesting(customCtxStore).settings.value.offlineContextSize)
+    }
+
+    @Test
     fun safAppendResumeFallbackTriggersOnlyForOpenOutputStreamFailureWhenResumed() {
         assertTrue(HuggingFaceModelDownloader.shouldFallbackFromAppendResume(true, UnsupportedOperationException("no wa")))
         assertTrue(HuggingFaceModelDownloader.shouldFallbackFromAppendResume(true, IllegalArgumentException("bad mode")))
@@ -335,7 +352,7 @@ class AppPreferencesAndThemeTest {
         assertEquals(ToolbarCustomizationPolicy.DEFAULT_PINNED, prefs.settings.value.pinnedToolbarTools)
 
         val custom = listOf(
-            ToolbarToolId.TEXT_EDIT,
+            ToolbarToolId.EMOJI,
             ToolbarToolId.ONE_HANDED,
             ToolbarToolId.RESIZE,
             ToolbarToolId.THEME,
@@ -356,5 +373,40 @@ class AppPreferencesAndThemeTest {
             ToolbarCustomizationPolicy.DEFAULT_PINNED,
             AppPreferences.createForTesting(corruptStore).settings.value.pinnedToolbarTools,
         )
+    }
+
+    @Test
+    fun photoThemeCreationBorderToggleAndAutoPartnerMigrationWork() {
+        val store = InMemoryKeyValueStore()
+        store.edit().putString("target_lang", "auto_partner").apply()
+        val prefs = AppPreferences.createForTesting(store)
+
+        // Legacy auto_partner migrates cleanly to fallbackTargetLanguage ("en")
+        assertEquals("en", prefs.settings.value.targetLanguage)
+
+        // Creating a photo theme adds it to customThemes without overwriting active theme yet
+        val initialPresetId = prefs.settings.value.themePresetId
+        val created = prefs.createCustomPhotoTheme(
+            name = "Cherry Blossom",
+            wallpaperPath = "/tmp/sakura.jpg",
+            showKeyBorders = true,
+        )
+        assertEquals(initialPresetId, prefs.settings.value.themePresetId)
+        assertEquals(1, prefs.settings.value.customThemes.size)
+        assertTrue(created.showKeyBorders)
+        assertEquals("/tmp/sakura.jpg", created.wallpaperPath)
+
+        // Updating borders before applying persists to customThemes
+        val toggled = prefs.updateCustomThemeBorders(created.id, showKeyBorders = false)
+        assertFalse(toggled!!.showKeyBorders)
+        assertFalse(prefs.settings.value.customThemes.first().showKeyBorders)
+
+        // Applying then toggling borders syncs both active setting and saved custom preset
+        prefs.applyCustomTheme(toggled)
+        assertEquals(created.id, prefs.settings.value.themePresetId)
+        assertFalse(prefs.settings.value.themeShowKeyBorders)
+        prefs.updateCustomThemeBorders(created.id, showKeyBorders = true)
+        assertTrue(prefs.settings.value.themeShowKeyBorders)
+        assertTrue(prefs.settings.value.customThemes.first().showKeyBorders)
     }
 }

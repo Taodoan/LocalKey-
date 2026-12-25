@@ -42,7 +42,85 @@ data class ClipboardEntry(
     val createdAtMs: Long,
     val sourceLabel: String = "",
     val dedupeKey: String = "",
+    val sourceFingerprint: String = "",
 )
+
+private val SCREENSHOT_KEYWORDS = listOf(
+    "screenshot",
+    "screen_shot",
+    "screen-shot",
+    "screencapture",
+    "screen_capture",
+    "chụp màn hình",
+    "chup man hinh",
+    "ảnh chụp",
+    "anh chup",
+    "截屏",
+    "截图",
+    "스크린샷",
+    "スクリーンショット",
+    "captures d'écran",
+)
+
+internal fun isScreenshotMedia(
+    displayName: String,
+    relativePath: String,
+    bucketName: String,
+): Boolean {
+    val haystacks = listOf(displayName, relativePath, bucketName)
+    return haystacks.any { raw ->
+        val lower = raw.lowercase()
+        SCREENSHOT_KEYWORDS.any { kw -> lower.contains(kw) }
+    }
+}
+
+internal fun normalizeMediaTimestampMs(
+    rawDateAdded: Long,
+    rawDateModified: Long,
+    fallbackNowMs: Long,
+): Long {
+    fun toMs(v: Long): Long = when {
+        v <= 0L -> 0L
+        v > 10_000_000_000L -> v
+        else -> v * 1000L
+    }
+    val best = maxOf(toMs(rawDateAdded), toMs(rawDateModified))
+    return if (best > 0L) best else fallbackNowMs
+}
+
+object QuickClipboardChipPolicy {
+    const val MAX_AGE_MS = 3 * 60 * 1000L
+    private val WHITESPACE_REGEX = Regex("\\s+")
+
+    fun selectCandidate(
+        entries: List<ClipboardEntry>,
+        enabled: Boolean,
+        isPasswordField: Boolean,
+        allowImages: Boolean,
+        isCustomizeMode: Boolean,
+        dismissedEntryId: String?,
+        nowMs: Long = System.currentTimeMillis(),
+    ): ClipboardEntry? {
+        if (!enabled || isPasswordField || isCustomizeMode) return null
+        return entries.firstOrNull { entry ->
+            entry.id != dismissedEntryId &&
+                (allowImages || entry.type == ClipboardEntryType.TEXT) &&
+                (nowMs - entry.createdAtMs) in 0..MAX_AGE_MS
+        }
+    }
+
+    fun formatChipLabel(entry: ClipboardEntry): String {
+        return when (entry.type) {
+            ClipboardEntryType.IMAGE -> entry.sourceLabel.ifBlank { "Ảnh chụp màn hình" }
+            ClipboardEntryType.TEXT -> {
+                entry.text.orEmpty()
+                    .replace(WHITESPACE_REGEX, " ")
+                    .trim()
+                    .take(48)
+            }
+        }
+    }
+}
 
 /**
  * Pure Kotlin clipboard policy store (zero Android dependencies for unit testing).
@@ -53,6 +131,22 @@ class ClipboardHistoryStore(
     val ttlMs: Long = 10 * 60 * 1000L,
 ) {
     private val items = mutableListOf<ClipboardEntry>()
+    private val dismissedFingerprints = LinkedHashMap<String, Long>()
+
+    private fun recordDismissedLocked(fingerprint: String, nowMs: Long = System.currentTimeMillis()) {
+        if (fingerprint.isBlank()) return
+        dismissedFingerprints.remove(fingerprint)
+        dismissedFingerprints[fingerprint] = nowMs
+        while (dismissedFingerprints.size > MAX_DISMISSED) {
+            val eldest = dismissedFingerprints.entries.iterator()
+            if (eldest.hasNext()) {
+                eldest.next()
+                eldest.remove()
+            } else {
+                break
+            }
+        }
+    }
 
     fun snapshot(nowMs: Long = System.currentTimeMillis()): List<ClipboardEntry> {
         pruneExpired(nowMs)
@@ -105,19 +199,55 @@ class ClipboardHistoryStore(
     @Synchronized
     fun deleteById(id: String): ClipboardEntry? {
         val idx = items.indexOfFirst { it.id == id }
-        return if (idx != -1) items.removeAt(idx) else null
+        if (idx == -1) return null
+        val removed = items.removeAt(idx)
+        val fp = removed.sourceFingerprint.ifBlank { removed.dedupeKey }
+        recordDismissedLocked(fp)
+        return removed
     }
 
     @Synchronized
     fun clearAll(): List<ClipboardEntry> {
         val all = items.toList()
+        val now = System.currentTimeMillis()
+        for (entry in all) {
+            val fp = entry.sourceFingerprint.ifBlank { entry.dedupeKey }
+            recordDismissedLocked(fp, now)
+        }
         items.clear()
         return all
     }
 
     @Synchronized
+    fun markDismissed(fingerprint: String, nowMs: Long = System.currentTimeMillis()) {
+        recordDismissedLocked(fingerprint, nowMs)
+    }
+
+    @Synchronized
+    fun isDismissed(fingerprint: String): Boolean {
+        return fingerprint.isNotBlank() && dismissedFingerprints.containsKey(fingerprint)
+    }
+
+    @Synchronized
+    fun clearDismissedByPrefix(dedupeKey: String) {
+        if (dedupeKey.isBlank()) return
+        val prefix = "$dedupeKey@"
+        val it = dismissedFingerprints.keys.iterator()
+        while (it.hasNext()) {
+            val k = it.next()
+            if (k == dedupeKey || k.startsWith(prefix)) {
+                it.remove()
+            }
+        }
+    }
+
+    @Synchronized
     fun containsDedupeKey(key: String): Boolean {
         return items.any { it.dedupeKey == key }
+    }
+
+    companion object {
+        private const val MAX_DISMISSED = 64
     }
 }
 
@@ -142,7 +272,7 @@ class ClipboardHistoryManager private constructor(context: Context) {
     private var mediaObserverRegistered = false
 
     private val clipListener = ClipboardManager.OnPrimaryClipChangedListener {
-        refreshFromSystem()
+        refreshFromSystem(fromClipChanged = true)
     }
 
     private val mediaObserver = object : ContentObserver(mainHandler) {
@@ -208,30 +338,68 @@ class ClipboardHistoryManager private constructor(context: Context) {
         _entries.value = store.snapshot()
     }
 
-    fun refreshFromSystem() {
+    fun refreshFromSystem(fromClipChanged: Boolean = false) {
         pruneExpired()
         if (!prefs.settings.value.clipboardEnabled) {
             return
         }
         ensureMediaObserver()
-        captureCurrentPrimaryClip()
+        captureCurrentPrimaryClip(fromClipChanged)
         if (hasMediaImagesPermission()) {
             scanRecentScreenshots()
         }
     }
 
-    private fun captureCurrentPrimaryClip() {
+    private fun extractClipTimestampMs(clip: ClipData): Long {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            clip.description?.timestamp ?: 0L
+        } else {
+            0L
+        }
+    }
+
+    private fun resolvePrimaryClipFingerprint(clip: ClipData): String? {
+        if (clip.itemCount <= 0) return null
+        val item = clip.getItemAt(0)
+        val clipTs = extractClipTimestampMs(clip)
+        val uri = item.uri
+        if (uri != null) {
+            val mime = runCatching { appContext.contentResolver.getType(uri) }.getOrNull()
+            val isImage = (mime != null && mime.startsWith("image/")) ||
+                (clip.description?.hasMimeType("image/*") == true)
+            if (isImage) {
+                val key = "clip_uri:$uri"
+                return if (clipTs > 0L) "$key@$clipTs" else key
+            }
+        }
+        val text = runCatching { item.coerceToText(appContext)?.toString() }.getOrNull()
+        if (!text.isNullOrBlank()) {
+            val trimmed = text.take(4000)
+            val key = "t:$trimmed"
+            return if (clipTs > 0L) "$key@$clipTs" else key
+        }
+        return null
+    }
+
+    private fun captureCurrentPrimaryClip(fromClipChanged: Boolean) {
         val clip = runCatching { systemClipboard.primaryClip }.getOrNull() ?: return
         if (clip.itemCount <= 0) return
         val item = clip.getItemAt(0)
         val now = System.currentTimeMillis()
+        val clipTs = extractClipTimestampMs(clip)
 
         val uri = item.uri
         if (uri != null) {
             val mime = runCatching { appContext.contentResolver.getType(uri) }.getOrNull()
-            if (mime != null && mime.startsWith("image/")) {
+            val isImage = (mime != null && mime.startsWith("image/")) ||
+                (clip.description?.hasMimeType("image/*") == true)
+            if (isImage) {
                 val key = "clip_uri:$uri"
-                if (store.containsDedupeKey(key)) return
+                val fp = if (clipTs > 0L) "$key@$clipTs" else key
+                if (fromClipChanged) {
+                    store.clearDismissedByPrefix(key)
+                }
+                if (store.isDismissed(fp) || store.containsDedupeKey(key)) return
                 scope.launch {
                     val saved = saveScaledImageToCache(uri, prefix = "clip_${UUID.randomUUID().toString().take(8)}")
                     if (saved != null) {
@@ -243,6 +411,7 @@ class ClipboardHistoryManager private constructor(context: Context) {
                             createdAtMs = now,
                             sourceLabel = "Hình ảnh",
                             dedupeKey = key,
+                            sourceFingerprint = fp,
                         )
                         val evicted = store.addOrBump(entry, System.currentTimeMillis())
                         deleteBackingFiles(evicted)
@@ -256,6 +425,13 @@ class ClipboardHistoryManager private constructor(context: Context) {
         val text = runCatching { item.coerceToText(appContext)?.toString() }.getOrNull()
         if (!text.isNullOrBlank()) {
             val trimmed = text.take(4000)
+            val key = "t:$trimmed"
+            val fp = if (clipTs > 0L) "$key@$clipTs" else key
+            if (fromClipChanged) {
+                store.clearDismissedByPrefix(key)
+            }
+            if (store.isDismissed(fp)) return
+            if (!fromClipChanged && store.containsDedupeKey(key)) return
             val entry = ClipboardEntry(
                 id = UUID.randomUUID().toString(),
                 type = ClipboardEntryType.TEXT,
@@ -263,7 +439,8 @@ class ClipboardHistoryManager private constructor(context: Context) {
                 mimeType = "text/plain",
                 createdAtMs = now,
                 sourceLabel = "Văn bản",
-                dedupeKey = "t:$trimmed",
+                dedupeKey = key,
+                sourceFingerprint = fp,
             )
             val evicted = store.addOrBump(entry, now)
             deleteBackingFiles(evicted)
@@ -275,7 +452,7 @@ class ClipboardHistoryManager private constructor(context: Context) {
         if (!hasMediaImagesPermission()) return
         scope.launch {
             val nowMs = System.currentTimeMillis()
-            val minDateAddedSec = (nowMs - TTL_MS) / 1000L
+            val minDateSec = (nowMs - TTL_MS) / 1000L
             val projection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 arrayOf(
                     MediaStore.Images.Media._ID,
@@ -283,6 +460,7 @@ class ClipboardHistoryManager private constructor(context: Context) {
                     MediaStore.Images.Media.RELATIVE_PATH,
                     MediaStore.Images.Media.BUCKET_DISPLAY_NAME,
                     MediaStore.Images.Media.DATE_ADDED,
+                    MediaStore.Images.Media.DATE_MODIFIED,
                 )
             } else {
                 arrayOf(
@@ -290,12 +468,13 @@ class ClipboardHistoryManager private constructor(context: Context) {
                     MediaStore.Images.Media.DISPLAY_NAME,
                     MediaStore.Images.Media.BUCKET_DISPLAY_NAME,
                     MediaStore.Images.Media.DATE_ADDED,
+                    MediaStore.Images.Media.DATE_MODIFIED,
                 )
             }
 
-            val selection = "${MediaStore.Images.Media.DATE_ADDED} >= ?"
-            val selectionArgs = arrayOf(minDateAddedSec.toString())
-            val sortOrder = "${MediaStore.Images.Media.DATE_ADDED} DESC"
+            val selection = "(${MediaStore.Images.Media.DATE_ADDED} >= ? OR ${MediaStore.Images.Media.DATE_MODIFIED} >= ?)"
+            val selectionArgs = arrayOf(minDateSec.toString(), minDateSec.toString())
+            val sortOrder = "${MediaStore.Images.Media.DATE_MODIFIED} DESC"
 
             runCatching {
                 appContext.contentResolver.query(
@@ -313,27 +492,26 @@ class ClipboardHistoryManager private constructor(context: Context) {
                         -1
                     }
                     val bucketCol = cursor.getColumnIndex(MediaStore.Images.Media.BUCKET_DISPLAY_NAME)
-                    val dateCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_ADDED)
+                    val dateAddedCol = cursor.getColumnIndex(MediaStore.Images.Media.DATE_ADDED)
+                    val dateModCol = cursor.getColumnIndex(MediaStore.Images.Media.DATE_MODIFIED)
 
                     var found = 0
-                    while (cursor.moveToNext() && found < 5) {
+                    while (cursor.moveToNext() && found < 10) {
                         val name = if (nameCol >= 0) cursor.getString(nameCol).orEmpty() else ""
                         val rel = if (relCol >= 0) cursor.getString(relCol).orEmpty() else ""
                         val bucket = if (bucketCol >= 0) cursor.getString(bucketCol).orEmpty() else ""
-                        val isScreenshot = name.contains("screenshot", ignoreCase = true) ||
-                            rel.contains("screenshot", ignoreCase = true) ||
-                            bucket.contains("screenshot", ignoreCase = true) ||
-                            name.contains("screen_shot", ignoreCase = true)
-                        if (!isScreenshot) continue
+                        if (!isScreenshotMedia(name, rel, bucket)) continue
 
                         found++
                         val mediaId = cursor.getLong(idCol)
                         val key = "ss:$mediaId"
-                        if (store.containsDedupeKey(key)) continue
+                        if (store.isDismissed(key) || store.containsDedupeKey(key)) continue
 
-                        val dateAddedSec = cursor.getLong(dateCol)
-                        val createdMs = if (dateAddedSec > 0L) dateAddedSec * 1000L else System.currentTimeMillis()
-                        if (System.currentTimeMillis() - createdMs >= TTL_MS) continue
+                        val dateAdded = if (dateAddedCol >= 0) cursor.getLong(dateAddedCol) else 0L
+                        val dateMod = if (dateModCol >= 0) cursor.getLong(dateModCol) else 0L
+                        val checkNowMs = System.currentTimeMillis()
+                        val createdMs = normalizeMediaTimestampMs(dateAdded, dateMod, checkNowMs)
+                        if (checkNowMs - createdMs !in 0 until TTL_MS) continue
 
                         val contentUri = ContentUris.withAppendedId(
                             MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
@@ -349,6 +527,7 @@ class ClipboardHistoryManager private constructor(context: Context) {
                                 createdAtMs = createdMs,
                                 sourceLabel = "Ảnh chụp màn hình",
                                 dedupeKey = key,
+                                sourceFingerprint = key,
                             )
                             val evicted = store.addOrBump(entry, System.currentTimeMillis())
                             deleteBackingFiles(evicted)
@@ -397,14 +576,22 @@ class ClipboardHistoryManager private constructor(context: Context) {
         systemClipboard.setPrimaryClip(clip)
         if (prefs.settings.value.clipboardEnabled) {
             val now = System.currentTimeMillis()
+            val trimmed = text.take(4000)
+            val key = "t:$trimmed"
+            val clipTs = runCatching {
+                systemClipboard.primaryClip?.let { extractClipTimestampMs(it) } ?: 0L
+            }.getOrDefault(0L)
+            val fp = if (clipTs > 0L) "$key@$clipTs" else key
+            store.clearDismissedByPrefix(key)
             val entry = ClipboardEntry(
                 id = UUID.randomUUID().toString(),
                 type = ClipboardEntryType.TEXT,
-                text = text.take(4000),
+                text = trimmed,
                 mimeType = "text/plain",
                 createdAtMs = now,
                 sourceLabel = "Văn bản",
-                dedupeKey = "t:${text.take(4000)}",
+                dedupeKey = key,
+                sourceFingerprint = fp,
             )
             val evicted = store.addOrBump(entry, now)
             deleteBackingFiles(evicted)
@@ -451,6 +638,13 @@ class ClipboardHistoryManager private constructor(context: Context) {
     fun clearAll() {
         val removed = store.clearAll()
         deleteBackingFiles(removed)
+        runCatching {
+            val activeClip = systemClipboard.primaryClip
+            val activeFp = activeClip?.let { resolvePrimaryClipFingerprint(it) }
+            if (!activeFp.isNullOrBlank()) {
+                store.markDismissed(activeFp)
+            }
+        }
         // Also sweep any leftover orphan files in cacheDir
         runCatching {
             cacheDir.listFiles()?.forEach { it.delete() }
